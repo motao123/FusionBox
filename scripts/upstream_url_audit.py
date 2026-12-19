@@ -45,10 +45,17 @@ def extract():
 
 
 def probe(url):
-    rc = subprocess.run(
-        ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-L",
-         "--max-time", str(TIMEOUT), "--retry", "1", url],
-        capture_output=True, text=True, timeout=TIMEOUT + 15)
+    # 给 curl 的 --retry 留足时间：每轮 --max-time TIMEOUT，共 2 轮，外加启动余量。
+    # 若 Python 侧超时短于 curl 的两轮总时长，curl 的第二次尝试会被提前杀掉，
+    # 整个脚本以 TimeoutExpired 崩溃，后面的 URL 也全部不探（此前就踩过）。
+    # 超时本身按「不可达」计，而不是让异常打断整轮巡检。
+    try:
+        rc = subprocess.run(
+            ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-L",
+             "--max-time", str(TIMEOUT), "--retry", "1", url],
+            capture_output=True, text=True, timeout=TIMEOUT * 2 + 20)
+    except subprocess.TimeoutExpired:
+        return False, "timeout"
     code = rc.stdout.strip()
     return code.startswith(("2", "3")), code
 
