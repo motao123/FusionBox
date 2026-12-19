@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.49.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.50.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -189,16 +189,15 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.49.0**
+> 当前版本 **v1.50.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox doctor` 环境自检**：只读，10 项检查（平台 / 权限 / 安装完整 / 依赖 / 配置 / 服务管理 / Docker / 磁盘 / 内存）；`--json` 输出固定字段，退出码 0/1/2 可直接用于脚本
-- **新增 `fusionbox search`**：在 9 个模块的帮助正文里按关键词搜索（不区分大小写）
-- **bash 补全真正可用**：`fusionbox completion bash` 输出补全脚本（原先的补全函数只在 fusionbox 进程内注册，用户 shell 拿不到）；二级子命令在补全时从已安装的模块源码实时解析
-- 顺手订正 `.gitattributes` 里与 `.gitignore` 矛盾的 tests/ 注释，并让 README 验证口径不再自称「当前」（改指向最新逐项记录）
-- 语言包新增 40 个键（3322 → 3362）；改动集中在 `fusion.sh`、`src/init.sh` 与新增的 `src/lib/completion.sh`
+- **新增 `fusionbox status --json`**：机器可读状态快照（平台 / CPU / 内存 / 磁盘 / 依赖 / proxy / bbr / docker / nginx / warp）；字段 id 固定英文、不随界面语言变化；非 root 也可只读运行
+- **新增 `fusionbox market managed catalog --json`**：受管目录的机器可读输出（catalog 元信息 + 每个应用的 kind 与 spec）
+- **官方脚本应用安装登记**：`market official install` 成功后记录 id、时间、上游脚本 URL 与脚本 SHA-256（`/var/lib/fusionbox/market-official-installed.tsv`）；`market official list` 标出已装，`market official installed` 查看登记；写入失败不影响安装，仍明确「不受管」
+- 修复根权限门禁早于语言包加载、导致非 root 拒绝提示变成 `L: command not found` 的既有顺序问题；语言包 3362 → 3372 键（+10）
 
 ---
 
@@ -231,6 +230,9 @@ fusionbox update --cron on|off      # 自动更新开关 (每周)
 fusionbox doctor                   # 环境自检（只读；--json 机读）
 fusionbox search <关键词>           # 跨模块搜索帮助
 fusionbox completion bash          # 输出 bash 补全脚本
+fusionbox status --json             # 机器可读状态快照（非 root 可用）
+fusionbox market managed catalog --json  # 机器可读受管目录
+fusionbox market official installed # 官方脚本应用安装登记
 ```
 
 </details>

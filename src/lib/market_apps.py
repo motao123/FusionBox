@@ -1065,6 +1065,7 @@ def main(argv=None):
     p.add_argument('--catalog-revision', help='Expected catalog commit/revision identifier')
     p.add_argument('--risk-ack', help='Exact acknowledgement printed for high-privilege applications')
     p.add_argument('--nas-path', help='Absolute host NAS root for catalog bind templates')
+    p.add_argument('--json', action='store_true', help='Machine-readable JSON output (catalog action only)')
     p.add_argument('--port', type=int, help='Preferred port; catalog default (nginx 8080, ntfy 8081) or retained port for reinstall')
     p.add_argument('--auto-port', action='store_true', help='Probe at most 20 localhost ports; not a reservation')
     p.add_argument('--reuse-data', action='store_true', help='Explicitly reuse owned retained data on reinstall')
@@ -1103,7 +1104,28 @@ def main(argv=None):
             p.error('TLS requires both --cert and --key, or --disable-tls')
     elif args.cert or args.key or args.disable_tls or args.no_redirect or args.tls_port != 443:
         p.error('TLS options apply only to tls action')
+    if args.json and args.action != 'catalog':
+        p.error('--json applies only to the catalog action')
     if args.action == 'catalog':
+        if args.json:
+            payload = {
+                'schema_version': 1,
+                'tool': 'fusionbox',
+                'catalog': {
+                    'schema_version': (RUNTIME_CATALOG or {}).get('schema_version'),
+                    'catalog_id': (RUNTIME_CATALOG or {}).get('catalog_id'),
+                    'revision': (RUNTIME_CATALOG or {}).get('revision'),
+                    'source': source,
+                },
+                'apps': {},
+            }
+            for app, spec in apps.items():
+                if is_manifest(spec):
+                    payload['apps'][app] = {'kind': 'declarative', 'spec': spec}
+                else:
+                    payload['apps'][app] = {'kind': 'legacy', 'spec': metadata(app)}
+            print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+            return
         print('catalog source:', source)
         for app, spec in apps.items():
             if is_manifest(spec):
