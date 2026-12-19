@@ -175,7 +175,7 @@ Run from scratch on a **freshly installed Ubuntu 22.04** (Docker CE 29.8.1 + Com
 | `container_lifecycle.sh` | Full container lifecycle | 17 / 17 |
 | `market_app_expansion.sh` | Managed template install -> HTTP -> uninstall keeps volumes -> reinstall reusing data | 11 / 11 |
 | `market_multicontainer.sh` | Multi-container (umami + PostgreSQL): dependency order, image swap, rollback, data reuse | 34 / 34 |
-| `two_host.sh` | Two-host orchestration, rsync, disaster-recovery transfer (the second host is played by a container) | 29 / 29 |
+| `two_host.sh` | Two-host orchestration, sshout connect, rsync remote, disaster-recovery transfer (the second host is played by a container) | 36 / 36 |
 | `openssh_switch.sh` | OpenSSH candidate switch and rollback (a container plays the production role, asserts the host config is unchanged) | 32 / 32 |
 | `acme_pebble.sh` | Local Pebble: issue -> managed TLS assembly -> real renewal -> rollback on failure | 25 / 25 |
 | `acme_staging.sh` | Let's Encrypt staging: real DNS + real HTTP-01 issuance | 16 / 16 |
@@ -183,6 +183,8 @@ Run from scratch on a **freshly installed Ubuntu 22.04** (Docker CE 29.8.1 + Com
 | `cloudflare_guard.sh` | CF load-adaptive shield on + API IP ban (minimal-privilege Token) | 21 / 21 |
 
 > The table above is the verification conclusion for the local test assets; `tests/` is not committed to the repo, full regression runs locally and on the verification server.
+
+The `two_host.sh` 36 / 36 was re-run on 2026-12-19 on Debian 13 (now covering G15 `cluster sshout connect` and G16 `system rsync` remote execution); the other counts are from the v1.43.10 baseline.
 
 CI only does static checks (see below), and both repos (GitHub / CNB) use the same pipeline: `syntax` (script syntax + Python artifacts + i18n bilingual contract audit + version consistency across six places, including the user-facing `docs/release-notes.md`) -> `release` (tag-triggered only, produces a verified release package). **Test assets are not committed**: `tests/` lives only locally and on the verification server (`.gitignore` blocks it and `.gitattributes` sets `export-ignore`, a double lock; the release package never contains tests anyway), full regression runs locally and on real hardware.
 

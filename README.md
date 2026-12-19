@@ -174,7 +174,7 @@ fusionbox completion bash             # 输出 bash 补全脚本
 | `container_lifecycle.sh` | 容器完整生命周期 | 17 / 17 |
 | `market_app_expansion.sh` | 受管模板安装 → HTTP → 卸载保留卷 → 数据复用重装 | 11 / 11 |
 | `market_multicontainer.sh` | 多容器（umami + PostgreSQL）：依赖顺序、换镜像、回滚、数据复用 | 34 / 34 |
-| `two_host.sh` | 两主机编排、rsync、灾备传输（第二台主机由容器扮演） | 29 / 29 |
+| `two_host.sh` | 两主机编排、sshout connect、rsync 远端、灾备传输（第二台主机由容器扮演） | 36 / 36 |
 | `openssh_switch.sh` | OpenSSH 候选切换与回滚（容器扮演生产，断言宿主配置未变） | 32 / 32 |
 | `acme_pebble.sh` | 本地 Pebble：签发 → 受管 TLS 装配 → 真实续期 → 失败回滚 | 25 / 25 |
 | `acme_staging.sh` | Let's Encrypt staging：真实 DNS + 真实 HTTP-01 签发 | 16 / 16 |
@@ -182,6 +182,8 @@ fusionbox completion bash             # 输出 bash 补全脚本
 | `cloudflare_guard.sh` | CF 负载自适应开盾 + API 封 IP（最小权限 Token） | 21 / 21 |
 
 > 上表为本地测试资产的验证结论；`tests/` 不入库，完整回归在本地与验证服务器执行。
+
+其中 `two_host.sh` 的 36 / 36 为 2026-12-19 在 Debian 13 上复跑的结果（新增覆盖 G15 `cluster sshout connect` 与 G16 `system rsync` 远端执行）；其余计数沿用 v1.43.10 基线。
 
 CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径：`syntax`（脚本语法 + Python 产物 + i18n 双语契约审计 + 六处版本一致性，含面向使用者的 `docs/release-notes.md`）→ `release`（仅 tag 触发，产出校验过的发布包）。**测试资产不入库**：`tests/` 只存本地与验证服务器（`.gitignore` 屏蔽 + `.gitattributes` 的 `export-ignore` 双保险，发布包本就不含测试），完整回归在本地与真机执行。
 
