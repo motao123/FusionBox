@@ -1,6 +1,6 @@
 # 发布包（git archive / Release 资产 / GitHub 自动源码包）排除规则。
 #
-# tests/ 自 v1.43.0 起不入库（见 .gitignore），只存在于本地与验证服务器；
-# 保留这条 export-ignore 是双保险：即便某次重新把测试目录纳入仓库，
-# Release 资产与 install.sh 部署的内容也不会带上测试代码。
+# tests/ 随仓库提供（本地回归 + CI 的 run_checks.sh 行为回归），
+# 但 Release 资产与 install.sh 部署的成品不含测试代码：
+# 用 export-ignore 让"不随发布"成为被 git 强制保证的事实，而不是靠约定。
 tests/ export-ignore

@@ -52,6 +52,17 @@ def js(*args):
     return json.loads(docker(*args))
 
 
+def docker_input(payload, *args):
+    """Run a docker command with stdin (used by database restore); same endpoint refusal as docker()."""
+    if os.environ.get('DOCKER_HOST') or os.environ.get('DOCKER_CONTEXT'):
+        raise ValueError('Remote/alternate Docker endpoints unsupported')
+    result = subprocess.run(['docker', '--host', 'unix:///var/run/docker.sock', *args],
+                            input=payload, capture_output=True)
+    if result.returncode:
+        raise RuntimeError('Docker operation failed (output withheld to protect secrets)')
+    return result.stdout
+
+
 def no_links(path):
     if any(p.is_symlink() for p in (path, *path.parents)):
         raise ValueError('Symlink path unsupported')
@@ -144,6 +155,186 @@ def inspect(record):
     if any(source == p or p in source.parents or BASE == p or p in BASE.parents for p in paths.values()):
         raise ValueError('Compose source/registry cannot reside inside managed volumes')
     return data, containers, paths
+
+
+DB_OWNER = 'fusionbox-compose-db-v1'
+DB_KINDS = {'postgres': 'postgres', 'postgresql': 'postgres', 'mysql': 'mysql', 'mariadb': 'mysql'}
+DB_ITEM_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,62}$')
+
+
+def db_services(data):
+    found = {}
+    for name, spec in (data.get('services') or {}).items():
+        image = (spec.get('image') or '').split('@')[0]
+        base = image.rsplit('/', 1)[-1].split(':')[0].lower()
+        kind = DB_KINDS.get(base)
+        if kind:
+            found[name] = kind
+    if not found:
+        raise ValueError('No supported database service (postgres / mysql / mariadb) in this project')
+    return found
+
+
+def db_container(project, service):
+    ids = docker('ps', '-q',
+                 '--filter', 'label=com.docker.compose.project=' + project,
+                 '--filter', 'label=com.docker.compose.service=' + service).decode().split()
+    if len(ids) != 1:
+        raise ValueError('Expected exactly one running container for database service: ' + service)
+    info = js('inspect', ids[0])[0]
+    labels = info.get('Config', {}).get('Labels') or {}
+    state = info.get('State', {})
+    if labels.get('com.docker.compose.project') != project or labels.get('com.docker.compose.service') != service:
+        raise ValueError('Database container Compose identity mismatch')
+    if not state.get('Running') or state.get('Paused') or state.get('Restarting'):
+        raise ValueError('Database service must be running: ' + service)
+    return ids[0]
+
+
+def _pg_list_databases(container):
+    out = docker('exec', container, 'sh', '-c',
+                 'PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -U "${POSTGRES_USER:-postgres}" '
+                 '-d postgres -At -c "SELECT datname FROM pg_database WHERE datistemplate = false"')
+    names = [line.strip() for line in out.decode().splitlines() if line.strip()]
+    # 只排除模板库；`postgres` 库保留（没设 POSTGRES_DB 时应用默认用它存数据）
+    return [name for name in names if name not in ('template0', 'template1')]
+
+
+def _db_dump_items(container, kind):
+    if kind == 'postgres':
+        names = _pg_list_databases(container)
+        if not names:
+            raise ValueError('No user databases found in postgres service')
+        dumps = {}
+        for name in names:
+            if not DB_ITEM_RE.fullmatch(name):
+                raise ValueError('Unsupported database name: ' + name)
+            payload = docker('exec', container, 'sh', '-c',
+                             'PGPASSWORD="${POSTGRES_PASSWORD:-}" pg_dump --clean --if-exists '
+                             '-U "${POSTGRES_USER:-postgres}" -d ' + name)
+            if not payload or not payload.strip():
+                raise RuntimeError('Database dump was empty for database: ' + name)
+            dumps[name] = payload
+        return dumps
+    payload = docker('exec', container, 'sh', '-c',
+                     'export MYSQL_PWD="${MYSQL_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-}}"; '
+                     'bin="$(command -v mysqldump || command -v mariadb-dump)" || exit 1; '
+                     '"$bin" -uroot --all-databases --single-transaction --routines --triggers --events --skip-lock-tables')
+    if not payload or not payload.strip():
+        raise RuntimeError('Database dump was empty for mysql service')
+    return {'all': payload}
+
+
+def db_dump(project, services):
+    return {service: _db_dump_items(db_container(project, service), kind)
+            for service, kind in services.items()}
+
+
+def db_package(destination, record, services, dumps):
+    destination = Path(destination)
+    no_links(destination)
+    if destination.exists():
+        raise ValueError('Backup destination exists')
+    if set(dumps) != set(services):
+        raise ValueError('Dump set does not match project services')
+    files = {}
+    for service in services:
+        for item, payload in (dumps.get(service) or {}).items():
+            if not DB_ITEM_RE.fullmatch(item):
+                raise ValueError('Invalid database dump item name: ' + str(item))
+            files['dumps/' + service + '/' + item + '.sql'] = payload
+    if not files:
+        raise ValueError('No database dumps to package')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    hashes = {name: hashlib.sha256(payload).hexdigest() for name, payload in files.items()}
+    manifest = json.dumps({'owner': DB_OWNER, 'project': record['project'], 'services': services,
+                           'files': sorted(files), 'sha256': hashes}, sort_keys=True).encode()
+    with tempfile.TemporaryDirectory(prefix='.compose-db-', dir=destination.parent) as stage:
+        final = Path(stage) / 'archive.tar.gz'
+        members = [('manifest.json', manifest)] + sorted(files.items())
+        with tarfile.open(final, 'w:gz') as out:
+            for member, payload in members:
+                info = tarfile.TarInfo(member)
+                info.size, info.mode = len(payload), 0o600
+                out.addfile(info, io.BytesIO(payload))
+        os.chmod(final, 0o600)
+        db_verify(final, record, services)
+        os.link(final, destination)
+
+
+def db_verify(source, record, services):
+    import gzip
+    with gzip.open(source, 'rb') as stream:
+        while stream.read(1024 * 1024):
+            pass
+    with tarfile.open(source, 'r:gz') as archive:
+        names = set()
+        for member in archive.getmembers():
+            p = PurePosixPath(member.name)
+            if (str(p) != member.name or p.is_absolute() or '..' in p.parts or
+                    member.name in names or not member.isfile()):
+                raise ValueError('Unsafe database dump archive member')
+            names.add(member.name)
+        if 'manifest.json' not in names:
+            raise ValueError('Missing database dump manifest')
+        manifest = json.loads(archive.extractfile('manifest.json').read())
+        if manifest.get('owner') != DB_OWNER or manifest.get('project') != record['project']:
+            raise ValueError('Unknown database dump manifest')
+        if manifest.get('services') != services:
+            raise ValueError('Database dump services do not match current project')
+        files = manifest.get('files')
+        hashes = manifest.get('sha256')
+        if not isinstance(files, list) or not isinstance(hashes, dict) or set(files) != set(hashes):
+            raise ValueError('Invalid database dump manifest')
+        if names != {'manifest.json', *files}:
+            raise ValueError('Unexpected database dump archive members')
+        for name in files:
+            m = re.fullmatch(r'dumps/([a-z0-9_-]+)/([A-Za-z0-9_]+)\.sql', name)
+            if not m or m.group(1) not in services:
+                raise ValueError('Unexpected database dump file: ' + name)
+        actual = {name: hashlib.sha256(archive.extractfile(name).read()).hexdigest() for name in files}
+        if actual != hashes:
+            raise ValueError('Database dump checksum mismatch')
+    return True
+
+
+def _db_restore_apply(kind, item, payload, container):
+    if kind == 'postgres':
+        cmd = ('PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -U "${POSTGRES_USER:-postgres}" '
+               '-d postgres -At -c "SELECT 1 FROM pg_database WHERE datname=\'' + item + '\'" | grep -q 1 || '
+               'PGPASSWORD="${POSTGRES_PASSWORD:-}" createdb -U "${POSTGRES_USER:-postgres}" "' + item + '"; '
+               'PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -U "${POSTGRES_USER:-postgres}" '
+               '-d "' + item + '" -v ON_ERROR_STOP=1 -q')
+    else:
+        cmd = ('export MYSQL_PWD="${MYSQL_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-}}"; '
+               'bin="$(command -v mysql || command -v mariadb)" || exit 1; "$bin" -uroot')
+    docker_input(payload, 'exec', '-i', container, 'sh', '-c', cmd)
+
+
+def operate_db(project, action, filename, accepted):
+    if not accepted:
+        raise ValueError('Explicit online-dump or database-restore confirmation required')
+    with lock(project) as registry:
+        record = load(registry, project)
+        services = db_services(config(record))
+        if action == 'dbdump':
+            db_package(filename, record, services, db_dump(project, services))
+            print('Database dump completed; services kept running')
+            return
+        with tempfile.TemporaryDirectory(prefix='.db-restore-', dir=BASE) as stage:
+            source = Path(stage) / 'input.tar.gz'
+            shutil.copyfile(filename, source)
+            db_verify(source, record, services)
+            with tarfile.open(source, 'r:gz') as archive:
+                manifest = json.loads(archive.extractfile('manifest.json').read())
+                for service, kind in services.items():
+                    container = db_container(project, service)
+                    for name in manifest['files']:
+                        m = re.fullmatch(r'dumps/([a-z0-9_-]+)/([A-Za-z0-9_]+)\.sql', name)
+                        if not m or m.group(1) != service:
+                            continue
+                        _db_restore_apply(kind, m.group(2), archive.extractfile(name).read(), container)
+        print('Database restore completed; services kept running')
 
 
 def register(project, compose, accepted):
@@ -342,8 +533,12 @@ HELP_TEXT = """受管 Compose 备份 / 恢复
   register <项目名> <compose 文件>   注册受管项目（需 --confirm-owned-import）
   backup   <项目名> <归档路径>        备份（需 --confirm-stop-writers）
   restore  <项目名> <归档路径>        恢复（需 --confirm-stop-writers）
+  dbdump   <项目名> <归档路径>        数据库逻辑转储（postgres/mysql/mariadb，需 --confirm-online-dump）
+  dbrestore <项目名> <归档路径>       从逻辑转储恢复（需 --confirm-db-restore）
 
 说明: 私有元数据可能包含密钥，错误输出不会打印 Docker 原始内容。
+      dbdump 使用数据库原生在线转储（PostgreSQL 快照 / MySQL single-transaction），不停止写入；
+      dbrestore 会覆盖同名对象，要求数据库服务运行中。
 示例: fusionbox panels compose-backup register myapp /opt/myapp/compose.yml --confirm-owned-import
 """
 
@@ -362,15 +557,21 @@ def main(argv=None):
         print(HELP_TEXT)
         return
     parser = _ChineseArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('register', 'backup', 'restore'))
+    parser.add_argument('action', choices=('register', 'backup', 'restore', 'dbdump', 'dbrestore'))
     parser.add_argument('project')
     parser.add_argument('path', help='Compose file for register; archive path otherwise')
     parser.add_argument('--confirm-owned-import', action='store_true')
     parser.add_argument('--confirm-stop-writers', action='store_true')
+    parser.add_argument('--confirm-online-dump', action='store_true')
+    parser.add_argument('--confirm-db-restore', action='store_true')
     args = parser.parse_args(argv)
     docker_preflight()
     if args.action == 'register':
         register(args.project, args.path, args.confirm_owned_import)
+    elif args.action == 'dbdump':
+        operate_db(args.project, args.action, args.path, args.confirm_online_dump)
+    elif args.action == 'dbrestore':
+        operate_db(args.project, args.action, args.path, args.confirm_db_restore)
     else:
         operate(args.project, args.action, args.path, args.confirm_stop_writers)
 
