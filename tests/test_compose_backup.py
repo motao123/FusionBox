@@ -216,5 +216,32 @@ class ComposeBackup(unittest.TestCase):
             cb.operate_db('fixture', 'dbdump', self.root / 'x.tar.gz', False)
 
 
+    def test_db_command_construction_mysql_and_postgres_listing(self):
+        seen = []
+
+        def command(*args):
+            seen.append(args[-1])
+            return b'-- mysql dump\n'
+
+        with patch.object(cb, 'docker', side_effect=command):
+            dumps = cb._db_dump_items('cid', 'mysql')
+        self.assertEqual(dumps, {'all': b'-- mysql dump\n'})
+        self.assertIn('export MYSQL_PWD=', seen[0])
+        self.assertIn('--single-transaction', seen[0])
+
+        calls = []
+
+        def dinput(payload, *args):
+            calls.append(args[-1])
+            return b''
+
+        with patch.object(cb, 'docker_input', side_effect=dinput):
+            cb._db_restore_apply('mysql', 'all', b'x', 'cid')
+        self.assertIn('export MYSQL_PWD=', calls[0])
+
+        with patch.object(cb, 'docker', return_value=b'template1\npostgres\nappdb\n'):
+            self.assertEqual(cb._pg_list_databases('cid'), ['postgres', 'appdb'])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

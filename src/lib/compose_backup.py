@@ -196,7 +196,8 @@ def _pg_list_databases(container):
                  'PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -U "${POSTGRES_USER:-postgres}" '
                  '-d postgres -At -c "SELECT datname FROM pg_database WHERE datistemplate = false"')
     names = [line.strip() for line in out.decode().splitlines() if line.strip()]
-    return [name for name in names if name not in ('postgres', 'template0', 'template1')]
+    # 只排除模板库；`postgres` 库保留（没设 POSTGRES_DB 时应用默认用它存数据）
+    return [name for name in names if name not in ('template0', 'template1')]
 
 
 def _db_dump_items(container, kind):
@@ -216,8 +217,8 @@ def _db_dump_items(container, kind):
             dumps[name] = payload
         return dumps
     payload = docker('exec', container, 'sh', '-c',
-                     'MYSQL_PWD="${MYSQL_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-}}" '
-                     'bin="$(command -v mysqldump || command -v mariadb-dump)" && '
+                     'export MYSQL_PWD="${MYSQL_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-}}"; '
+                     'bin="$(command -v mysqldump || command -v mariadb-dump)" || exit 1; '
                      '"$bin" -uroot --all-databases --single-transaction --routines --triggers --events --skip-lock-tables')
     if not payload or not payload.strip():
         raise RuntimeError('Database dump was empty for mysql service')
@@ -305,8 +306,8 @@ def _db_restore_apply(kind, item, payload, container):
                'PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -U "${POSTGRES_USER:-postgres}" '
                '-d "' + item + '" -v ON_ERROR_STOP=1 -q')
     else:
-        cmd = ('MYSQL_PWD="${MYSQL_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-}}" '
-               'bin="$(command -v mysql || command -v mariadb)" && "$bin" -uroot')
+        cmd = ('export MYSQL_PWD="${MYSQL_ROOT_PASSWORD:-${MARIADB_ROOT_PASSWORD:-}}"; '
+               'bin="$(command -v mysql || command -v mariadb)" || exit 1; "$bin" -uroot')
     docker_input(payload, 'exec', '-i', container, 'sh', '-c', cmd)
 
 
