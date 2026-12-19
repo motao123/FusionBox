@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.50.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.50.1-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -190,11 +190,12 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.50.0**
+> Current version **v1.50.1**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
+- **Fixed the cron alert text**: the generated scripts for resource alerts (`system notify`) and the traffic guard (`system traffic-guard`) never loaded the language pack under real cron (`L: command not found`), leaving the alert body empty; they now load the installed config and language pack themselves (with fallback text if the source is missing). After upgrading, run the install action in each of those two menus once
 - **New `fusionbox status --json`**: machine-readable snapshot (platform / CPU / memory / disk / dependencies / proxy / bbr / docker / nginx / warp); fixed English ids that do not change with UI language; read-only and usable as non-root
 - **New `fusionbox market managed catalog --json`**: machine-readable catalog (catalog metadata + per-app kind and spec)
 - **Upstream-script install registry**: after a successful `market official install`, id, time, upstream script URL and script SHA-256 are recorded in `/var/lib/fusionbox/market-official-installed.tsv`; `market official list` marks installed entries and `market official installed` shows the registry; a failed write never fails the install, and entries stay explicitly unmanaged
