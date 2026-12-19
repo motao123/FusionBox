@@ -1,7 +1,7 @@
 # FusionBox Initialization
 # Loaded by fusion.sh on startup
 
-export FUSION_VER="1.48.1"
+export FUSION_VER="1.49.0"
 export FUSION_CODENAME="FusionBox"
 
 # Source common library
@@ -79,10 +79,8 @@ _module_status() {
   msg "  ${F_BOLD}[${color}${module}${F_RESET}${F_BOLD}]${F_RESET} $status"
 }
 
-# ---- Shell completion helper ----
-_fusion_completion() {
-  local cur="${COMP_WORDS[COMP_CWORD]}"
-  local cmds="proxy system network web panels market warp workspace cluster help version update status privacy uninstall"
-  COMPREPLY=( $(compgen -W "$cmds" -- "$cur") )
-}
-complete -F _fusion_completion fusionbox 2>/dev/null
+# Shell completion 已移到 src/lib/completion.sh：
+#   eval "$(fusionbox completion bash)"  或  /etc/bash_completion.d/fusionbox
+# 原先定义在本文件里的补全函数只在 fusionbox 进程内注册，用户的交互 shell 拿不到；
+# 现在由 `fusionbox completion bash` 输出独立脚本，用户自己选择 eval 或装进系统补全目录。
+

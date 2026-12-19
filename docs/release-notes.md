@@ -6,6 +6,20 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.49.0
+
+- **新增 `fusionbox doctor` 环境自检**：一条命令看这台机器适不适合跑 FusionBox——平台、权限、
+  安装完整性、下载工具、Python、配置、服务管理、Docker、磁盘、内存，逐项给出 OK / WARN / FAIL。
+  默认只读（不装包、不改配置、不重启动服务），非 root 也能跑。加 `--json` 输出固定字段的
+  JSON 供脚本读取；退出码 0 表示没有 FAIL，1 表示有 FAIL。
+- **新增 `fusionbox search <关键词>`**：忘了命令叫什么的时候，跨 9 个模块的帮助正文搜一遍，
+  比如 `fusionbox search dns`。不区分大小写，结果按模块列出。
+- **bash 补全现在真的能用了**：执行 `eval "$(fusionbox completion bash)"`（或把输出放进
+  `/etc/bash_completion.d/fusionbox`）之后，`fusionbox <TAB>` 补全一级命令，`fusionbox system <TAB>`
+  补全该模块的子命令。补全候选直接从已安装的模块源码读取，以后加子命令不用改补全表。
+- 顺手修正了两处文档与实际不符的地方：`.gitattributes` 里关于 tests/ 的注释，以及 README 里
+  让人误以为验证数字是「当前」的措辞（现在指向最新的逐项记录）。
+
 ## v1.48.1
 
 - **订正上一版说明里的一处不准确描述**：v1.48.0 的说明把「卸载时会报错」这个问题写成

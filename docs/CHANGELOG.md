@@ -2,6 +2,38 @@
 
 > 本文件由 README 迁移而来，内容为各版本发布说明原文（时间倒序）。最新摘要见 [README](../README.md#最近更新)；逐项实施对账见 [implementation-status.md](implementation-status.md)。
 
+## v1.49.0 可发现性与自检：doctor / search / 补全
+
+- **`fusionbox doctor [--json]`**（新全局命令，只读）
+  - 10 项检查，固定 id：`platform` / `privilege` / `installation` / `download` / `python3` /
+    `config` / `service-manager` / `docker` / `disk` / `memory`；逐项 `ok` / `warn` / `fail` / `skip`。
+  - 只读（不写配置、不装包、不重启动服务），非 root 可运行（`privilege` 记 `warn`）。
+    探测有 3 秒超时（`timeout` 存在时），避免 docker 等卡住。
+  - `--json`：`{"schema_version":1,"tool":"fusionbox","version":"…","checks":[{"id","status","detail"}],"summary":{"ok","warn","fail"}}`；
+    `id`/`status` 固定英文标识，`detail` 为本地化文案。退出码 0（无 FAIL）/ 1（有 FAIL）/ 2（参数错误）。
+  - 阈值：根分区 ≥ 90% 记 `warn`；可用内存 < 256MB 记 `warn`；docker 已装但守护进程不响应记
+    `warn`，未装 docker 也记 `warn`（其余功能不依赖它，但受管模型需要）。
+- **`fusionbox search <关键词>`**（新全局命令，只读）
+  - 在 9 个模块的 `*_help()` 输出里按关键词查（`grep -iF`，先剥 ANSI 颜色），每模块最多 12 行；
+    无匹配退出码 1。交互式下未给关键词会提示输入；非交互缺参报用法并退出 2。
+- **bash 补全真正生效**：`fusionbox completion bash` 输出 `src/lib/completion.sh`（新文件）。
+  - 原 `src/init.sh` 里的 `_fusion_completion` 只在本进程内 `complete -F`，用户交互 shell 从未
+    加载到它（也没有安装路径）→ 实际不可用。移除该死代码，改为输出独立脚本；
+    `eval "$(fusionbox completion bash)"` 或放 `/etc/bash_completion.d/fusionbox` 即可。
+  - 一级补全 23 个全局命令（含 doctor / search / completion / lang / log / rescue / menu / k）；
+    二级按 `*_main()` 的 `case "$cmd"` 分支用 awk 按缩进解析（避开嵌套 case，system 得 59 项）；
+    `help <模块>` 补模块名；`doctor` 补 `--json --help`；`fusionbox` 与 `fb` 都注册。
+- **文档订正**：`.gitattributes` 注释原称「tests/ 随仓库提供，供 CI 与本地回归使用」，与
+  `.gitignore`（tests/ 不入库）矛盾；README 真机表写 **203/203**（v1.43.10 口径）与同文件
+  诚实边界 **193/193**（v1.43.0 口径）并存且被暗示为「当前」。现把两处分别标注为对应基线并
+  指向 `docs/implementation-status.md` 作为最新逐项记录。
+- **i18n**：新增 40 键（3322 → 3362；doctor 30 + search 4 + completion 3 + 全局帮助 3），
+  `site_facts.py --write` 回写 `i18n_keys`。
+- 改动面：`fusion.sh`（路由/帮助/doctor/search/completion）、`src/init.sh`（移除死补全）、
+  新增 `src/lib/completion.sh`、双语言包、README 双语、`.gitattributes`、本文件、release-notes、
+  implementation-status、version 七处同步。
+- 门禁与真机验证结果见 `docs/implementation-status.md` 的 v1.49.0 条目。
+
 ## v1.48.1 文档订正（无功能变化）
 
 - **订正 v1.48.0 里对「卸载报错」后果的描述**。MonkeyScan 在 PR #77 的评审中指出：初稿写

@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.48.1-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.49.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -72,12 +72,14 @@ The installer also **switches to this mirror automatically** when GitHub is unre
 
 </details>
 
-Three commands where the difference is noticeable right away:
+Five commands where the difference is noticeable right away:
 
 ```bash
 fusionbox system tools                # System toolbox (SSH / firewall / disk / user management / hardening wizard)
 fusionbox market managed catalog      # Managed application market (templates read dynamically, one-click deploy/backup/uninstall)
 fusionbox network bench               # VPS benchmark matrix (YABS / Bench / return-path routing, etc.)
+fusionbox doctor                      # Read-only environment self-check (--json for machines)
+fusionbox search ssh                  # Search help text across all nine modules
 ```
 
 The help system is read-only, **you can read it without root**; `fusionbox help system` and `fusionbox system help` produce body text that is byte-for-byte identical:
@@ -89,7 +91,10 @@ fusionbox help system                 # Detailed module help (command list + liv
 fusionbox system help                 # Equivalent spelling, same body text
 fusionbox help sys                    # Aliases work too (p/net/w/tools/m/ws/cl ...)
 fusionbox panels docker help          # Sub-dispatch also answers help
+fusionbox completion bash             # Print the bash completion script
 ```
+
+Enable the completion script with `eval "$(fusionbox completion bash)"` (candidate subcommands are read live from the installed `src/modules/*.sh`, so adding a subcommand needs no completion-table edit).
 
 > The trailing "host status" line is a live read-only probe of the machine (whether Docker answers, which components are installed), capped at 3 seconds;
 > on the same machine that line may legitimately differ between two runs, the help body text will not.
@@ -156,7 +161,7 @@ are **verified item by item on real hardware**.
 
 ## Real-Machine Verification
 
-Run from scratch on a **freshly installed Ubuntu 22.04** (Docker CE 29.8.1 + Compose v5.5.1, no legacy environment at all):
+Run from scratch on a **freshly installed Ubuntu 22.04** (Docker CE 29.8.1 + Compose v5.5.1, no legacy environment at all) - the table below is the v1.43.10 baseline; for the latest item-by-item record see [docs/implementation-status.md](docs/implementation-status.md):
 
 | Layer | Item | Result |
 |---|---|---|
@@ -185,16 +190,16 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.48.1** | full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)
+> Current version **v1.49.0** | full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **New 2FAuth entry** (self-hosted 2FA code manager): single container + SQLite, runs as an unprivileged user, localhost-only `127.0.0.1:8098`
-- **New Nexterm entry** (SSH / VNC / RDP / SFTP remote management panel): localhost-only `127.0.0.1:8099`; runs as container root (the image declares no volume, so an unprivileged uid cannot start it), and host-network-only features plus the built-in Docker management are unavailable
-- **Credential generation now supports three encodings**: the previous release only produced URL-safe base64, while 2FAuth requires standard base64 and fails to boot otherwise (measured on a real host: urlsafe 500 / base64 200)
-- Both entries passed the full lifecycle on real hardware: install -> healthy -> uninstall retains -> reinstall with reused data leaves the credential fingerprint byte-identical
-- **Fixed an uninstall error**: the previous release added "print retained credential locations after uninstall", which raised an error for some legacy-shape applications - the uninstall itself completed, but the command exited non-zero and skipped that line; now fixed (found by full regression, not user report)
+- **New `fusionbox doctor` environment self-check**: read-only, 10 checks (platform / privilege / installation / dependencies / config / service manager / Docker / disk / memory); `--json` emits fixed fields and exit code 0/1/2 is script-friendly
+- **New `fusionbox search`**: search the help text of all nine modules by keyword (case-insensitive)
+- **bash completion now actually works**: `fusionbox completion bash` prints the completion script (the old completion function was registered only inside the fusionbox process, so user shells never saw it); second-level subcommands are parsed live from the installed module sources at completion time
+- Also fixed the stale `.gitattributes` comment about tests/ (it contradicted `.gitignore`) and stopped the README verification wording from calling itself current (it now points at the latest item-by-item record)
+- Language packs gained 40 keys (3322 -> 3362); changes live in `fusion.sh`, `src/init.sh` and the new `src/lib/completion.sh`
 
 ---
 
@@ -224,6 +229,9 @@ fusionbox web brotli                # brotli compression switch
 fusionbox web clone                 # Site cloning (files + config + optional WP database)
 fusionbox web uninstall-lnmp        # Uninstall LNMP (YES gate + config backup)
 fusionbox update --cron on|off      # Automatic update switch (weekly)
+fusionbox doctor                   # Read-only environment self-check (--json for machines)
+fusionbox search <keyword>         # Search help text across modules
+fusionbox completion bash          # Print bash completion script
 ```
 
 </details>
@@ -502,7 +510,7 @@ fusionbox cluster kcmd           # Configure the k command shortcuts
 ## Honest Boundaries
 
 - Test conclusions are strictly split into four tiers: **locally mocked / isolated fixture / verified on real hardware / unverified**, and release notes ship the precise scope with each version
-- Historical baseline (v1.43.0, fresh Ubuntu 22.04): quick gate **193/193** (run twice, as root and as non-root), full suite bash **229** items + Python **764** items (34 modules) with zero failures, all 9 real-machine acceptance scripts passed; for the current static-gate standing see the real-machine verification table above
+- Historical baseline (v1.43.0, fresh Ubuntu 22.04): quick gate **193/193** (run twice, as root and as non-root), full suite bash **229** items + Python **764** items (34 modules) with zero failures, all 9 real-machine acceptance scripts passed; for the latest item-by-item record trust [docs/implementation-status.md](docs/implementation-status.md)
 - **Credential-dependent items already closed out**: Cloudflare integration (v1.41.0, minimal-privilege Token verified on real hardware), both ACME issuance routes (v1.39.0, local Pebble + Let's Encrypt staging with real HTTP-01)
 - **Still needs real conditions before it can be verified**: Telegram delivery (needs a bot token), real OCI instances (the Oracle trio), the real power-off branch; OCI G32 has only completed read-only identification, and lookbusy load, oci-helper (G33) and root/IPv6 (G34) are not implemented
 - The per-application verification scope of managed apps follows each template's own documentation; gaps and to-dos are reconciled item by item in the implementation tracking document
