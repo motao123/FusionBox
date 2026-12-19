@@ -6,13 +6,12 @@
 backups/
 fusionbox_backup_*.tar.gz
 __pycache__/
-# v1.43.0 起 tests/ 不入库：只存本地与验证服务器，仓库只保留可用成品。
 node_modules/
 telemetry-worker/node_modules/
 telemetry-worker/.wrangler/
 .scratch/
-# 测试资产只存本地与验证服务器，不入库
-tests/
+# tests/ 随仓库提供（本地回归 + CI 的 run_checks.sh 行为回归）；发布包不含测试
+#（由 .gitattributes 的 `tests/ export-ignore` 保证）。
 
 # 会话导出/工具记忆（含敏感信息，禁止入库）
 优化测试提示词_*.md

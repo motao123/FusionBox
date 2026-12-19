@@ -3431,3 +3431,8 @@ MSG_SYS_2226="Log: %s"
 MSG_SYS_2227="Recent entries:"
 MSG_SYS_2228="Could not parse doctor output (rc=%s)"
 MSG_SYS_2229="Failed to install the scheduled health check"
+
+# ---- v1.52.0 compose-backup dbdump / dbrestore ----
+MSG_PANEL_0689="  %sdbdump%s   <project name> <archive path>        Logical database dump (postgres/mysql/mariadb, requires --confirm-online-dump)"
+MSG_PANEL_0690="  %sdbrestore%s <project name> <archive path>       Restore from logical dump (requires --confirm-db-restore)"
+MSG_PANEL_0691="  Note: dbdump uses the database's native online dump (PostgreSQL snapshot / MySQL single-transaction) without stopping writers; dbrestore overwrites matching objects and requires the database service to be running."

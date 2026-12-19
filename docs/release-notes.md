@@ -6,6 +6,20 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.52.0
+
+- **`compose-backup` 支持数据库逻辑备份**：
+  - `fusionbox panels compose-backup dbdump <项目> <归档> --confirm-online-dump`：对注册 Compose 项目里的
+    PostgreSQL / MySQL / MariaDB 服务做原生在线转储（PostgreSQL 按库 `pg_dump --clean --if-exists`；
+    MySQL/MariaDB `mysqldump --single-transaction`），打包成带 manifest 与 SHA-256 的归档，不停止服务。
+  - `fusionbox panels compose-backup dbrestore <项目> <归档> --confirm-db-restore`：先完整校验归档，
+    再逐库恢复（目标库不存在会自动创建；psql 使用 ON_ERROR_STOP 遇错即停）。
+  - 前提：数据库服务在运行；原有的文件级 backup/restore（停写一致性）保持不变。
+  - 本次真机验证覆盖 PostgreSQL；MySQL/MariaDB 使用相同的原生工具路径，尚未做真机验证。
+- **`tests/` 随仓库提供并进入 CI**：GitHub `syntax` job 与 CNB `syntax` stage 在静态门禁之后追加
+  `tests/run_checks.sh`（无需 root / Docker / 网络的行为回归）；`tests/comprehensive_test.sh` 与
+  `tests/acceptance/` 仍只在本地与验证服务器运行；发布包依旧不含测试（`tests/ export-ignore`）。
+
 ## v1.51.0
 
 - **新增 `fusionbox system health-check`**：定时健康巡检，四条子命令：

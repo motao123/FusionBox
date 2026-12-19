@@ -3431,3 +3431,8 @@ MSG_SYS_2226="日志: %s"
 MSG_SYS_2227="最近记录:"
 MSG_SYS_2228="无法解析 doctor 输出（rc=%s）"
 MSG_SYS_2229="安装定时健康巡检失败"
+
+# ---- v1.52.0 compose-backup dbdump / dbrestore ----
+MSG_PANEL_0689="  %sdbdump%s   <项目名> <归档路径>        数据库逻辑转储（postgres/mysql/mariadb，需 --confirm-online-dump）"
+MSG_PANEL_0690="  %sdbrestore%s <项目名> <归档路径>       从逻辑转储恢复（需 --confirm-db-restore）"
+MSG_PANEL_0691="  说明: dbdump 使用数据库原生在线转储（PostgreSQL 快照 / MySQL single-transaction），不停止写入；dbrestore 会覆盖同名对象，要求数据库服务运行中。"
