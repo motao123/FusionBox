@@ -154,13 +154,13 @@ fusionbox completion bash             # 输出 bash 补全脚本
 | umami | 网站分析 | 8090 | 应用 + PostgreSQL 双服务（db 健康后才启动；支持复用数据重装、按服务换镜像） |
 | rocketchat | 团队协作 | 8091 | 应用 + MongoDB 双服务（依赖顺序启动；首访网页向导创建管理员；单机 Mongo 模式） |
 
-> 模板清单以 `fusionbox market managed catalog` 实际输出为准；声明式目录与高权限边界见 [docs/market-catalog.md](docs/market-catalog.md)。
+> 模板清单以 `fusionbox market managed catalog` 实际输出为准。
 
 ---
 
 ## 真机验证
 
-在一台**全新安装的 Ubuntu 22.04**（Docker CE 29.8.1 + Compose v5.5.1，无任何历史环境）上从零跑通（下为 v1.43.10 基线；最新逐项记录见 [docs/implementation-status.md](docs/implementation-status.md)）：
+在一台**全新安装的 Ubuntu 22.04**（Docker CE 29.8.1 + Compose v5.5.1，无任何历史环境）上从零跑通（下为 v1.43.10 基线）：
 
 | 层 | 项目 | 结果 |
 |---|---|---|
@@ -189,7 +189,7 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.49.0** ｜ 完整历史见 [docs/CHANGELOG.md](docs/CHANGELOG.md)
+> 当前版本 **v1.49.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
@@ -509,18 +509,16 @@ fusionbox cluster kcmd           # 配置 k 命令快捷方式
 ## 诚实边界
 
 - 测试结论严格区分四档：**本地 mock / 隔离夹具 / 真机实测 / 未验证**，发布说明随版本附带精确范围
-- 历史基线（v1.43.0，Ubuntu 22.04 全新环境）：快速闸门 **193/193**（root 与非 root 双跑）、完整套件 bash **229** 项 + Python **764** 项（34 模块）零失败、9 个真机验收脚本全部通过；最新逐项记录以 [docs/implementation-status.md](docs/implementation-status.md) 为准
+- 历史基线（v1.43.0，Ubuntu 22.04 全新环境）：快速闸门 **193/193**（root 与非 root 双跑）、完整套件 bash **229** 项 + Python **764** 项（34 模块）零失败、9 个真机验收脚本全部通过
 - **已收口的凭据依赖项**：Cloudflare 联动（v1.41.0，最小权限 Token 真机验证）、ACME 签发两条路线（v1.39.0，本地 Pebble + Let's Encrypt staging 真实 HTTP-01）
 - **仍需真实条件才能验证**：Telegram 送达（需要 bot token）、真实 OCI 实例（Oracle 三件套）、真机关机分支；OCI G32 仅完成只读识别，lookbusy 负载、oci-helper（G33）与 root/IPv6（G34）尚未实现
 - 受管应用逐项验证范围以各模板说明为准；缺口与待办逐项对账见实施跟踪文档
-- 匿名使用统计**默认关闭**，首次交互安装可明确选择；只发送随机安装标识、版本、粗粒度系统/架构和固定事件，详见 [隐私说明](docs/privacy.md)
+- 匿名使用统计**默认关闭**，首次交互安装可明确选择；只发送随机安装标识、版本、粗粒度系统/架构和固定事件
 - 统计 Worker 已部署并使用 Cloudflare D1 聚合；Pages 显示的是去重后的累计匿名装机数
 - **双语口径**：核心层与 9 个模块层均已走语言包（zh_CN / en 各 3295 键，逐键对等），英文模式零中文；
-  全仓未抽取文案 0 条（由 scripts/i18n_audit.py 逐键强制），约定见 [docs/i18n.md](docs/i18n.md)
+  全仓未抽取文案 0 条（由 scripts/i18n_audit.py 逐键强制）
 - 第三方工具（docker/certbot/apt）的原始输出与品牌专有名词不做翻译
 - 商业广告系统、联盟推广及私有 KPanel/.kpb 协议不纳入能力范围
-
-完整对账与待办：[docs/implementation-status.md](docs/implementation-status.md)；**未完成项的具体做法与验收口径**：[docs/roadmap.md](docs/roadmap.md)
 
 ---
 
@@ -640,14 +638,6 @@ FusionBox/
 <details>
 <summary><strong>文档索引</strong></summary>
 
-> 除标注 English 者外，下列文档目前只提供中文。
-
-- [实施范围与逐项对账（G 表）](docs/implementation-status.md)
-- [未完成项与可执行方案](docs/roadmap.md)
-- [匿名统计与隐私说明](docs/privacy.md)
-- [声明式应用目录与高权限边界](docs/market-catalog.md)（English）
-- [界面语言与本地化约定](docs/i18n.md)
-- [完整变更历史](docs/CHANGELOG.md)
 - [项目主页（Pages）](https://motao123.github.io/FusionBox/)
 
 </details>

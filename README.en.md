@@ -155,13 +155,13 @@ are **verified item by item on real hardware**.
 | umami | Web analytics | 8090 | app + PostgreSQL dual service (starts only after db is healthy; reinstall onto existing data and per-service image swap supported) |
 | rocketchat | Team chat | 8091 | app + MongoDB dual service (dependency-ordered startup; admin created via the first-visit web wizard; single-node Mongo mode) |
 
-> The template list follows the actual output of `fusionbox market managed catalog`; for the declarative catalog and the high-privilege boundary see [docs/market-catalog.md](docs/market-catalog.md).
+> The template list follows the actual output of `fusionbox market managed catalog`.
 
 ---
 
 ## Real-Machine Verification
 
-Run from scratch on a **freshly installed Ubuntu 22.04** (Docker CE 29.8.1 + Compose v5.5.1, no legacy environment at all) - the table below is the v1.43.10 baseline; for the latest item-by-item record see [docs/implementation-status.md](docs/implementation-status.md):
+Run from scratch on a **freshly installed Ubuntu 22.04** (Docker CE 29.8.1 + Compose v5.5.1, no legacy environment at all) - the table below is the v1.43.10 baseline:
 
 | Layer | Item | Result |
 |---|---|---|
@@ -190,7 +190,7 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.49.0** | full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)
+> Current version **v1.49.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
@@ -510,18 +510,16 @@ fusionbox cluster kcmd           # Configure the k command shortcuts
 ## Honest Boundaries
 
 - Test conclusions are strictly split into four tiers: **locally mocked / isolated fixture / verified on real hardware / unverified**, and release notes ship the precise scope with each version
-- Historical baseline (v1.43.0, fresh Ubuntu 22.04): quick gate **193/193** (run twice, as root and as non-root), full suite bash **229** items + Python **764** items (34 modules) with zero failures, all 9 real-machine acceptance scripts passed; for the latest item-by-item record trust [docs/implementation-status.md](docs/implementation-status.md)
+- Historical baseline (v1.43.0, fresh Ubuntu 22.04): quick gate **193/193** (run twice, as root and as non-root), full suite bash **229** items + Python **764** items (34 modules) with zero failures, all 9 real-machine acceptance scripts passed
 - **Credential-dependent items already closed out**: Cloudflare integration (v1.41.0, minimal-privilege Token verified on real hardware), both ACME issuance routes (v1.39.0, local Pebble + Let's Encrypt staging with real HTTP-01)
 - **Still needs real conditions before it can be verified**: Telegram delivery (needs a bot token), real OCI instances (the Oracle trio), the real power-off branch; OCI G32 has only completed read-only identification, and lookbusy load, oci-helper (G33) and root/IPv6 (G34) are not implemented
 - The per-application verification scope of managed apps follows each template's own documentation; gaps and to-dos are reconciled item by item in the implementation tracking document
-- Anonymous usage statistics are **off by default**, and you can opt in explicitly on the first interactive install; only a random install identifier, the version, coarse system/architecture information and fixed events are sent, see [the privacy note](docs/privacy.md)
+- Anonymous usage statistics are **off by default**, and you can opt in explicitly on the first interactive install; only a random install identifier, the version, coarse system/architecture information and fixed events are sent
 - The statistics Worker is deployed and aggregates through Cloudflare D1; Pages shows the de-duplicated cumulative anonymous install count
 - **Bilingual scope**: both the core layer and all 9 module layers now run through the language packs (3295 keys each for zh_CN / en, aligned key by key); English mode has zero Chinese;
-  unextracted strings repo-wide are 0 (enforced key by key by scripts/i18n_audit.py), conventions in [docs/i18n.md](docs/i18n.md)
+  unextracted strings repo-wide are 0 (enforced key by key by scripts/i18n_audit.py)
 - Raw output from third-party tools (docker/certbot/apt) and brand proper nouns are not translated
 - Commercial advertising systems, affiliate promotions and the private KPanel/.kpb protocol are not part of the capability scope
-
-Full reconciliation and to-dos: [docs/implementation-status.md](docs/implementation-status.md); **for the concrete plan and acceptance criteria of unfinished items**: [docs/roadmap.md](docs/roadmap.md)
 
 ---
 
@@ -642,14 +640,6 @@ FusionBox/
 <details>
 <summary><strong>Documentation index</strong></summary>
 
-> Unless marked English, the documents below are currently Chinese-only.
-
-- [Implementation scope and item-by-item reconciliation (the G table)](docs/implementation-status.md)
-- [Unfinished items and executable plans](docs/roadmap.md)
-- [Anonymous statistics and privacy note](docs/privacy.md)
-- [Declarative application catalog and high-privilege boundary](docs/market-catalog.md) (English)
-- [UI language and localization conventions](docs/i18n.md)
-- [Full change history](docs/CHANGELOG.md)
 - [Project home page (Pages)](https://motao123.github.io/FusionBox/)
 
 </details>

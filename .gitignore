@@ -17,3 +17,13 @@ tests/
 # 会话导出/工具记忆（含敏感信息，禁止入库）
 优化测试提示词_*.md
 .workbuddy/
+
+# 内部台账文档只留本地，不再推送（站点 index.html / generated 与 release-notes 仍在仓库）
+docs/CHANGELOG.md
+docs/cluster-sessions.md
+docs/harness-design.md
+docs/i18n.md
+docs/implementation-status.md
+docs/market-catalog.md
+docs/privacy.md
+docs/roadmap.md
