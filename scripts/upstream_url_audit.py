@@ -15,7 +15,9 @@ Pages、遥测 Worker）不巡检；src/modules/ 内的工具类 URL（宝塔/1P
 暂不纳入——其中部分域名按地域可达性波动大，纳入会产生假红，待有分位观测再议。
 
 探活口径：GET + 跟随重定向，最终 2xx/3xx 即存活；每地址超时 15s、瞬时错误重试 1 次。
-仅在 GitHub Actions（海外出口）运行；CNB 出口对部分域名不稳定，不接入。
+硬性地址（功能端点）任一不可达即失败；软性可选地址（赞助链接、可选 Docker 镜像源）不可达
+只 WARN 不阻断（见 SOFT_URLS）。仅在 GitHub Actions（海外出口）运行；CNB 出口对部分域名
+不稳定，不接入。
 """
 import re
 import subprocess
@@ -32,6 +34,12 @@ SELF_PATTERNS = (
     "motao123.github.io",
     "fusionbox-telemetry",
 )
+# 软性地址：不是「用户照做就必须可达」的功能端点，海外 CI 出口对国内站点波动大，
+# 不可达只 WARN 不阻断（否则第三方抖动就能把发版卡死）：
+#   * 88sup.com —— 鸣谢里的赞助方链接（信息页，非功能依赖）
+#   * docker.*.run —— PANELS_DOCKER_MIRRORS 里标注「需自行验证」的可选镜像加速源；
+#     官方/阿里云/自定义 URL 均可替代，单个镜像源不可达不影响功能。
+SOFT_URLS = ("www.88sup.com", "docker.m.daocloud.io", "docker.1ms.run")
 URL_RE = re.compile(r"https://[A-Za-z0-9./_?=#%-]+")
 TIMEOUT = 15
 
@@ -72,17 +80,28 @@ def main():
             print(f"  [list] {u}")
         print("PASS 提取口径正常（--list 离线模式，不做探活）")
         return 0
-    fails = []
+    fails, softs = [], []
     for u in urls:
         ok, code = probe(u)
-        print(f"  [{'ok ' if ok else 'FAIL'}] {code or 'ERR'}  {u}")
+        soft = any(s in u for s in SOFT_URLS)
+        if ok:
+            tag = 'ok '
+        else:
+            tag = 'WARN' if soft else 'FAIL'
+        print(f"  [{tag}] {code or 'ERR'}  {u}")
         if not ok:
-            fails.append(u)
+            (softs if soft else fails).append(u)
     if fails:
         print(f"FAIL {len(fails)}/{len(urls)} 个第三方地址不可达：")
         for u in fails:
             print(f"  - {u}")
+        if softs:
+            print(f"（另有 {len(softs)} 个软性可选地址不可达，不阻断: {', '.join(softs)}）")
         return 1
+    if softs:
+        print(f"PASS {len(urls) - len(softs)} 个硬性第三方 URL 存活；"
+              f"{len(softs)} 个软性可选地址当前不可达（WARN，不阻断）: {', '.join(softs)}")
+        return 0
     print(f"PASS 全部 {len(urls)} 个第三方 URL 存活")
     return 0
 
