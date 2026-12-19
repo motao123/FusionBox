@@ -406,11 +406,13 @@ doctor_command() {
   else
     msg_title "$(L MSG_DOCTOR_0001)"
     for ((i = 0; i < ${#d_ids[@]}; i++)); do
+      # 颜色必须走 F_* 变量（general.color=false 时 common.sh 会把它们清空），
+      # 不能在这里写死 \033[...；输出走 msg() 与全仓其它命令保持一致。
       case "${d_states[i]}" in
-        ok)   printf '  \033[32m[ OK ]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
-        warn) printf '  \033[33m[WARN]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
-        fail) printf '  \033[31m[FAIL]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
-        *)    printf '  \033[36m[SKIP]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
+        ok)   msg "  ${F_GREEN}[ OK ]${F_RESET} ${d_labels[i]}: ${d_details[i]}" ;;
+        warn) msg "  ${F_YELLOW}[WARN]${F_RESET} ${d_labels[i]}: ${d_details[i]}" ;;
+        fail) msg "  ${F_RED}[FAIL]${F_RESET} ${d_labels[i]}: ${d_details[i]}" ;;
+        *)    msg "  ${F_CYAN}[SKIP]${F_RESET} ${d_labels[i]}: ${d_details[i]}" ;;
       esac
     done
     msg ""
