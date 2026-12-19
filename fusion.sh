@@ -34,7 +34,7 @@ case "${1:-}" in
 esac
 
 case "${1:-}" in
-  help|h|version|v) ;;
+  help|h|version|v|doctor|doc|dr|search|find|completion|complete) ;;
   privacy)
     [[ "${2:-status}" == status || $EUID -eq 0 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
   lang|language)
@@ -139,6 +139,18 @@ route() {
     # System commands
     status)
       show_status
+      ;;
+    # 只读环境自检（--json 可机读）；见 doctor_command
+    doctor|doc|dr)
+      doctor_command "$@"
+      ;;
+    # 跨模块搜索帮助正文
+    search|find)
+      search_command "$@"
+      ;;
+    # 输出 bash 补全脚本（eval "$(fusionbox completion bash)"）
+    completion|complete)
+      completion_command "$@"
       ;;
     version|v)
       msg "$FUSION_CODENAME v$FUSION_VER"
@@ -251,6 +263,224 @@ show_status() {
 
   msg ""
   pause
+}
+
+# ---- Doctor: read-only environment self-check ----
+# `fusionbox doctor [--json]`
+# 只读：不安装、不改配置、不重启服务；非 root 也可运行。
+# 退出码：0 = 没有 FAIL；1 = 存在 FAIL；2 = 参数错误。
+_doctor_json_escape() {
+  local s="${1:-}"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\n'/\\n}"
+  printf '%s' "$s"
+}
+
+_doctor_timeout() {
+  if command -v timeout &>/dev/null; then
+    timeout 3 "$@"
+  else
+    "$@"
+  fi
+}
+
+_doctor_push() {
+  d_ids+=("$1"); d_labels+=("$2"); d_states+=("$3"); d_details+=("$4")
+}
+
+doctor_command() {
+  local mode="text"
+  case "${1:-}" in
+    "") mode="text" ;;
+    --json) mode="json" ;;
+    -h|--help|help)
+      msg "$(L MSG_DOCTOR_0014)"
+      return 0 ;;
+    *)
+      msg_err "$(L MSG_DOCTOR_0015 "$1")"
+      msg "$(L MSG_DOCTOR_0014)"
+      return 2 ;;
+  esac
+
+  local -a d_ids=() d_labels=() d_states=() d_details=()
+
+  _doctor_push platform "$(L MSG_DOCTOR_0002)" ok "$F_OS_NAME $F_OS_VER / $F_ARCH / $F_KERNEL"
+
+  if [[ ${EUID:-$(id -u 2>/dev/null || echo 1)} -eq 0 ]]; then
+    _doctor_push privilege "$(L MSG_DOCTOR_0003)" ok "$(L MSG_DOCTOR_0030)"
+  else
+    _doctor_push privilege "$(L MSG_DOCTOR_0003)" warn "$(L MSG_DOCTOR_0016)"
+  fi
+
+  local vfile="$FUSION_DIR/version.txt"
+  if [[ -r "$vfile" ]]; then
+    _doctor_push installation "$(L MSG_DOCTOR_0004)" ok "$(L MSG_DOCTOR_0027 "$FUSION_DIR" "$(tr -d '[:space:]' < "$vfile")")"
+  else
+    _doctor_push installation "$(L MSG_DOCTOR_0004)" fail "$(L MSG_DOCTOR_0017 "$vfile")"
+  fi
+
+  if command -v curl &>/dev/null; then
+    _doctor_push download "$(L MSG_DOCTOR_0005)" ok "curl $(curl --version 2>/dev/null | awk 'NR==1{print $2}')"
+  elif command -v wget &>/dev/null; then
+    _doctor_push download "$(L MSG_DOCTOR_0005)" ok "wget $(wget --version 2>/dev/null | awk 'NR==1{print $3}')"
+  else
+    _doctor_push download "$(L MSG_DOCTOR_0005)" fail "$(L MSG_DOCTOR_0026)"
+  fi
+
+  if command -v python3 &>/dev/null; then
+    _doctor_push python3 "$(L MSG_DOCTOR_0006)" ok "python3 $(python3 --version 2>&1 | awk 'NR==1{print $2}')"
+  else
+    _doctor_push python3 "$(L MSG_DOCTOR_0006)" warn "$(L MSG_DOCTOR_0025)"
+  fi
+
+  if [[ -f "$FUSION_CONFIG" ]]; then
+    _doctor_push config "$(L MSG_DOCTOR_0007)" ok "$FUSION_CONFIG"
+  else
+    _doctor_push config "$(L MSG_DOCTOR_0007)" warn "$(L MSG_DOCTOR_0018)"
+  fi
+
+  if command -v systemctl &>/dev/null; then
+    _doctor_push service-manager "$(L MSG_DOCTOR_0008)" ok "$(L MSG_DOCTOR_0028)"
+  elif command -v rc-service &>/dev/null; then
+    _doctor_push service-manager "$(L MSG_DOCTOR_0008)" ok "$(L MSG_DOCTOR_0029)"
+  else
+    _doctor_push service-manager "$(L MSG_DOCTOR_0008)" warn "$(L MSG_DOCTOR_0022)"
+  fi
+
+  if ! command -v docker &>/dev/null; then
+    _doctor_push docker "$(L MSG_DOCTOR_0009)" warn "$(L MSG_DOCTOR_0019)"
+  else
+    local dver=""
+    dver="$(_doctor_timeout docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+    if [[ -n "$dver" ]]; then
+      _doctor_push docker "$(L MSG_DOCTOR_0009)" ok "$(L MSG_DOCTOR_0021 "$dver")"
+    else
+      _doctor_push docker "$(L MSG_DOCTOR_0009)" warn "$(L MSG_DOCTOR_0020)"
+    fi
+  fi
+
+  local disk_pct=""
+  disk_pct="$(df -P / 2>/dev/null | awk 'NR==2 { gsub(/%/, "", $5); if ($5 ~ /^[0-9]+$/) print $5 }')"
+  if [[ "$disk_pct" =~ ^[0-9]+$ ]]; then
+    if (( disk_pct >= 90 )); then
+      _doctor_push disk "$(L MSG_DOCTOR_0010)" warn "$(L MSG_DOCTOR_0023 "$disk_pct")"
+    else
+      _doctor_push disk "$(L MSG_DOCTOR_0010)" ok "$(L MSG_DOCTOR_0023 "$disk_pct")"
+    fi
+  else
+    _doctor_push disk "$(L MSG_DOCTOR_0010)" skip "$(L MSG_DOCTOR_0031)"
+  fi
+
+  local mem_mb=""
+  mem_mb="$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null || true)"
+  if [[ "$mem_mb" =~ ^[0-9]+$ ]]; then
+    if (( mem_mb < 256 )); then
+      _doctor_push memory "$(L MSG_DOCTOR_0011)" warn "$(L MSG_DOCTOR_0024 "$mem_mb")"
+    else
+      _doctor_push memory "$(L MSG_DOCTOR_0011)" ok "$(L MSG_DOCTOR_0024 "$mem_mb")"
+    fi
+  else
+    _doctor_push memory "$(L MSG_DOCTOR_0011)" skip "$(L MSG_DOCTOR_0031)"
+  fi
+
+  local ok_n=0 warn_n=0 fail_n=0 i
+  for ((i = 0; i < ${#d_states[@]}; i++)); do
+    case "${d_states[i]}" in
+      ok)   ok_n=$((ok_n + 1)) ;;
+      warn) warn_n=$((warn_n + 1)) ;;
+      fail) fail_n=$((fail_n + 1)) ;;
+    esac
+  done
+
+  if [[ "$mode" == "json" ]]; then
+    local out='{"schema_version":1,"tool":"fusionbox","version":"'"$FUSION_VER"'","checks":['
+    for ((i = 0; i < ${#d_ids[@]}; i++)); do
+      (( i > 0 )) && out+=','
+      out+='{"id":"'"${d_ids[i]}"'","status":"'"${d_states[i]}"'","detail":"'"$(_doctor_json_escape "${d_details[i]}")"'"}'
+    done
+    out+='],"summary":{"ok":'"$ok_n"',"warn":'"$warn_n"',"fail":'"$fail_n"'}}'
+    printf '%s\n' "$out"
+  else
+    msg_title "$(L MSG_DOCTOR_0001)"
+    for ((i = 0; i < ${#d_ids[@]}; i++)); do
+      case "${d_states[i]}" in
+        ok)   printf '  \033[32m[ OK ]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
+        warn) printf '  \033[33m[WARN]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
+        fail) printf '  \033[31m[FAIL]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
+        *)    printf '  \033[36m[SKIP]\033[0m %s: %s\n' "${d_labels[i]}" "${d_details[i]}" ;;
+      esac
+    done
+    msg ""
+    printf '  %s\n' "$(L MSG_DOCTOR_0013 "$ok_n" "$warn_n" "$fail_n")"
+  fi
+
+  (( fail_n > 0 )) && return 1
+  return 0
+}
+
+# ---- Search: 在 9 个模块的帮助正文里按关键词查找 ----
+search_command() {
+  local kw="${1:-}"
+  if [[ -z "$kw" ]]; then
+    if [[ -t 0 ]]; then
+      read -r -p "$(L MSG_SEARCH_0001)" kw || return 2
+    else
+      msg_err "$(L MSG_SEARCH_0002)"
+      return 2
+    fi
+  fi
+  if [[ -z "$kw" ]]; then
+    msg_err "$(L MSG_SEARCH_0002)"
+    return 2
+  fi
+
+  msg_title "$(L MSG_SEARCH_0003 "$kw")"
+  local found=0 m spec module helpfn label out hits line
+  local mods=(proxy system network web panels market warp workspace cluster)
+  for m in "${mods[@]}"; do
+    spec="$(_help_module_spec "$m")" || continue
+    read -r module helpfn label <<< "$spec"
+    _load_module "$module" 2>/dev/null || continue
+    out="$("$helpfn" 2>/dev/null | sed -r 's/\x1B\[[0-9;]*[A-Za-z]//g' || true)"
+    hits="$(printf '%s\n' "$out" | grep -iF -e "$kw" | head -n 12 || true)"
+    [[ -n "$hits" ]] || continue
+    found=1
+    msg ""
+    msg "  ${F_BOLD}${label}${F_RESET} (${module})"
+    while IFS= read -r line; do
+      msg "    ${line}"
+    done <<< "$hits"
+  done
+
+  msg ""
+  if [[ $found -eq 0 ]]; then
+    msg_warn "$(L MSG_SEARCH_0004)"
+    return 1
+  fi
+  return 0
+}
+
+# ---- Completion: 输出 bash 补全脚本（供用户 eval 或装入 bash_completion.d）----
+completion_command() {
+  case "${1:-}" in
+    ""|-h|--help|help)
+      msg "$(L MSG_COMP_0001)"
+      return 0 ;;
+    bash)
+      local f="$FUSION_SRC/lib/completion.sh"
+      if [[ -r "$f" ]]; then
+        cat "$f"
+        return 0
+      fi
+      msg_err "$(L MSG_COMP_0003 "$f")"
+      return 1 ;;
+    *)
+      msg_err "$(L MSG_COMP_0002 "$1")"
+      return 2 ;;
+  esac
 }
 
 # ---- Self Update ----
@@ -709,6 +939,9 @@ show_help() {
   msg ""
   msg "$(L MSG_MAIN_0061 "${F_BOLD}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0062 "${F_GREEN}" "${F_RESET}")"
+  msg "$(L MSG_MAIN_0120 "${F_GREEN}" "${F_RESET}")"
+  msg "$(L MSG_MAIN_0121 "${F_GREEN}" "${F_RESET}")"
+  msg "$(L MSG_MAIN_0122 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0063 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0064 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0065 "${F_GREEN}" "${F_RESET}")"

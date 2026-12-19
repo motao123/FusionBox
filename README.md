@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.48.1-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.49.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -72,12 +72,14 @@ curl -fsSL "https://cnb.cool/code_free/FusionBox/-/releases/download/$tag/SHA256
 
 </details>
 
-三条能立刻感受到差异的命令：
+五条能立刻感受到差异的命令：
 
 ```bash
 fusionbox system tools                # 系统工具箱（SSH/防火墙/磁盘/用户管理/加固向导）
 fusionbox market managed catalog      # 受管应用市场（模板动态读取，一键部署/备份/卸载）
 fusionbox network bench               # VPS 评测矩阵（YABS/Bench/回程路由等）
+fusionbox doctor                      # 环境自检（只读，--json 可机读）
+fusionbox search ssh                  # 在 9 个模块帮助里按关键词搜索
 ```
 
 帮助体系是只读的，**非 root 也能查**；`fusionbox help system` 与 `fusionbox system help` 输出正文逐字相同：
@@ -89,7 +91,10 @@ fusionbox help system                 # 模块详细帮助（含命令清单 + �
 fusionbox system help                 # 等价写法，正文相同
 fusionbox help sys                    # 别名同样可用（p/net/w/tools/m/ws/cl ...）
 fusionbox panels docker help          # 子分发也能取帮助
+fusionbox completion bash             # 输出 bash 补全脚本
 ```
+
+补全脚本可用 `eval "$(fusionbox completion bash)"` 启用（候选子命令在补全时实时读取已安装的 `src/modules/*.sh`，新增子命令无需改补全表）。
 
 > 末行「本机状态」是对宿主机器的实时只读探测（Docker 是否响应、装了哪些组件），探测上限 3 秒；
 > 同一台机器两次调用这一行可能合法地不同，帮助正文不会。
@@ -155,7 +160,7 @@ fusionbox panels docker help          # 子分发也能取帮助
 
 ## 真机验证
 
-在一台**全新安装的 Ubuntu 22.04**（Docker CE 29.8.1 + Compose v5.5.1，无任何历史环境）上从零跑通：
+在一台**全新安装的 Ubuntu 22.04**（Docker CE 29.8.1 + Compose v5.5.1，无任何历史环境）上从零跑通（下为 v1.43.10 基线；最新逐项记录见 [docs/implementation-status.md](docs/implementation-status.md)）：
 
 | 层 | 项目 | 结果 |
 |---|---|---|
@@ -184,16 +189,16 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.48.1** ｜ 完整历史见 [docs/CHANGELOG.md](docs/CHANGELOG.md)
+> 当前版本 **v1.49.0** ｜ 完整历史见 [docs/CHANGELOG.md](docs/CHANGELOG.md)
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 2FAuth 条目**（自托管双因素验证码管理）：单容器 + SQLite，以普通用户运行，仅本机 `127.0.0.1:8098`
-- **新增 Nexterm 条目**（SSH / VNC / RDP / SFTP 远程管理面板）：仅本机 `127.0.0.1:8099`；以容器内 root 运行（镜像未声明数据卷，普通用户起不来），host 网络专属能力与内置 Docker 管理不可用
-- **凭据生成支持三种编码**：上一版只有 URL 安全 base64，而 2FAuth 要求标准 base64，用错会直接启动失败（实机：urlsafe 500 / base64 200）
-- 两个条目都真机跑通完整生命周期：安装 → 健康 → 卸载保留 → 复用数据重装后凭据指纹逐字节不变
-- **修一个卸载报错**：上一版新增的「卸载后打印凭据保留位置」对一部分早期形态的应用会报错——卸载本身已完成，但命令以非零退出结束，且少了那行提示；现已修复（由完整回归发现）
+- **新增 `fusionbox doctor` 环境自检**：只读，10 项检查（平台 / 权限 / 安装完整 / 依赖 / 配置 / 服务管理 / Docker / 磁盘 / 内存）；`--json` 输出固定字段，退出码 0/1/2 可直接用于脚本
+- **新增 `fusionbox search`**：在 9 个模块的帮助正文里按关键词搜索（不区分大小写）
+- **bash 补全真正可用**：`fusionbox completion bash` 输出补全脚本（原先的补全函数只在 fusionbox 进程内注册，用户 shell 拿不到）；二级子命令在补全时从已安装的模块源码实时解析
+- 顺手订正 `.gitattributes` 里与 `.gitignore` 矛盾的 tests/ 注释，并让 README 验证口径不再自称「当前」（改指向最新逐项记录）
+- 语言包新增 40 个键（3322 → 3362）；改动集中在 `fusion.sh`、`src/init.sh` 与新增的 `src/lib/completion.sh`
 
 ---
 
@@ -223,6 +228,9 @@ fusionbox web brotli                # brotli 压缩开关
 fusionbox web clone                 # 站点克隆 (目录+配置+可选 WP 库)
 fusionbox web uninstall-lnmp        # 卸载 LNMP (YES 门禁+配置备份)
 fusionbox update --cron on|off      # 自动更新开关 (每周)
+fusionbox doctor                   # 环境自检（只读；--json 机读）
+fusionbox search <关键词>           # 跨模块搜索帮助
+fusionbox completion bash          # 输出 bash 补全脚本
 ```
 
 </details>
@@ -501,7 +509,7 @@ fusionbox cluster kcmd           # 配置 k 命令快捷方式
 ## 诚实边界
 
 - 测试结论严格区分四档：**本地 mock / 隔离夹具 / 真机实测 / 未验证**，发布说明随版本附带精确范围
-- 历史基线（v1.43.0，Ubuntu 22.04 全新环境）：快速闸门 **193/193**（root 与非 root 双跑）、完整套件 bash **229** 项 + Python **764** 项（34 模块）零失败、9 个真机验收脚本全部通过；当前静态门禁口径见上方「真机验证」表
+- 历史基线（v1.43.0，Ubuntu 22.04 全新环境）：快速闸门 **193/193**（root 与非 root 双跑）、完整套件 bash **229** 项 + Python **764** 项（34 模块）零失败、9 个真机验收脚本全部通过；最新逐项记录以 [docs/implementation-status.md](docs/implementation-status.md) 为准
 - **已收口的凭据依赖项**：Cloudflare 联动（v1.41.0，最小权限 Token 真机验证）、ACME 签发两条路线（v1.39.0，本地 Pebble + Let's Encrypt staging 真实 HTTP-01）
 - **仍需真实条件才能验证**：Telegram 送达（需要 bot token）、真实 OCI 实例（Oracle 三件套）、真机关机分支；OCI G32 仅完成只读识别，lookbusy 负载、oci-helper（G33）与 root/IPv6（G34）尚未实现
 - 受管应用逐项验证范围以各模板说明为准；缺口与待办逐项对账见实施跟踪文档
