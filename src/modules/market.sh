@@ -558,6 +558,7 @@ market_help() {
   msg ""
   msg "  fusionbox market official list                       $(L MSG_MARKET_0451)"
   msg "  fusionbox market official install <id>               $(L MSG_MARKET_0452)"
+  msg "  fusionbox market official installed                 $(L MSG_MARKET_0460)"
   msg ""
   msg "$(L MSG_MARKET_0379)"
   msg ""
@@ -718,6 +719,39 @@ MARKET_OFFICIAL=(
   "safeline|SafeLine|https://waf-ce.chaitin.cn/release/latest/setup.sh|"
 )
 
+# 官方脚本安装登记：只记录「什么时候装过、跑的是哪份脚本（SHA-256）」，供盘点/迁移/排查。
+# 它**不代表接管**——升级、卸载、备份仍按上游方式；数据文件在 /var/lib/fusionbox/。
+# 单行格式（TAB 分隔）：epoch <TAB> id <TAB> name <TAB> url <TAB> sha256
+_MARKET_OFFICIAL_STATE="${FUSION_MARKET_OFFICIAL_STATE:-/var/lib/fusionbox/market-official-installed.tsv}"
+
+# 已登记的安装时间（epoch）；未登记返回 1
+_market_official_installed_time() {
+  local id="$1"
+  [[ -f "$_MARKET_OFFICIAL_STATE" ]] || return 1
+  awk -F'\t' -v want="$id" '$2 == want { t = $1 } END { if (t != "") print t; else exit 1 }' \
+    "$_MARKET_OFFICIAL_STATE" 2>/dev/null
+}
+
+# 写入/更新一条安装登记（同 id 覆盖旧记录）。任何失败只返回非零，不抛错。
+_market_official_record() {
+  local id="$1" name="$2" url="$3" sha="$4"
+  local dir tmp epoch
+  dir="$(dirname -- "$_MARKET_OFFICIAL_STATE")" || return 1
+  mkdir -p -- "$dir" 2>/dev/null || return 1
+  epoch="$(date +%s 2>/dev/null)" || return 1
+  tmp="$(mktemp "${_MARKET_OFFICIAL_STATE}.XXXXXX" 2>/dev/null)" || return 1
+  chmod 644 -- "$tmp" 2>/dev/null || true
+  if [[ -f "$_MARKET_OFFICIAL_STATE" ]]; then
+    awk -F'\t' -v want="$id" '$2 != want' "$_MARKET_OFFICIAL_STATE" > "$tmp" 2>/dev/null || true
+  fi
+  if ! printf '%s\t%s\t%s\t%s\t%s\n' "$epoch" "$id" "$name" "$url" "$sha" >> "$tmp"; then
+    rm -f -- "$tmp" 2>/dev/null
+    return 1
+  fi
+  mv -f -- "$tmp" "$_MARKET_OFFICIAL_STATE" 2>/dev/null || { rm -f -- "$tmp" 2>/dev/null; return 1; }
+  return 0
+}
+
 # 输出 `id|显示名` 行；空条目跳过（允许表里留空行做分组）
 _market_official_rows() {
   local e n
@@ -734,6 +768,7 @@ market_official() {
     menu|main|"") market_official_menu ;;
     install|i)    market_official_install "${1:-}" ;;
     list|l)       market_official_list ;;
+    installed|registry) market_official_installed ;;
     help|h)       market_official_help ;;
     *)            _module_unknown_cmd "market official" "$action" ;;
   esac
@@ -746,6 +781,7 @@ market_official_help() {
   msg ""
   msg "  fusionbox market official list                       $(L MSG_MARKET_0451)"
   msg "  fusionbox market official install <id>               $(L MSG_MARKET_0452)"
+  msg "  fusionbox market official installed                 $(L MSG_MARKET_0460)"
   msg ""
 }
 
@@ -754,11 +790,44 @@ market_official_list() {
   msg ""
   msg_warn "$(L MSG_MARKET_0432)"
   msg ""
-  local id name
+  local id name installed
   while IFS='|' read -r id name; do
     [[ -n "$id" ]] || continue
-    msg "  ${F_GREEN}${id}${F_RESET}  ${name}"
+    installed=""
+    if installed="$(_market_official_installed_time "$id")"; then
+      installed="$(L MSG_MARKET_0455 "$(date -d "@$installed" +%F 2>/dev/null || printf '%s' "$installed")")"
+    fi
+    msg "  ${F_GREEN}${id}${F_RESET}  ${name}${installed}"
   done < <(_market_official_rows)
+  msg ""
+}
+
+# 只读查看本机通过上游脚本安装过的条目（来自登记文件；不是"可管理"列表）
+market_official_installed() {
+  msg_title "$(L MSG_MARKET_0456)"
+  msg ""
+  msg_warn "$(L MSG_MARKET_0432)"
+  msg ""
+  if [[ ! -r "$_MARKET_OFFICIAL_STATE" ]]; then
+    msg "$(L MSG_MARKET_0457)"
+    msg ""
+    return 0
+  fi
+  local epoch id name url sha when count=0
+  while IFS=$'\t' read -r epoch id name url sha; do
+    [[ -n "$id" ]] || continue
+    when="$(date -d "@$epoch" '+%F %T' 2>/dev/null || printf '%s' "$epoch")"
+    msg "  ${F_GREEN}${name}${F_RESET} (${id})"
+    msg "    $(L MSG_MARKET_0462 "$when")"
+    msg "    $(L MSG_MARKET_0458 "$url")"
+    if [[ -n "$sha" ]]; then
+      msg "    $(L MSG_MARKET_0459 "$sha")"
+    fi
+    count=$((count + 1))
+  done < "$_MARKET_OFFICIAL_STATE"
+  if (( count == 0 )); then
+    msg "$(L MSG_MARKET_0457)"
+  fi
   msg ""
 }
 
@@ -834,7 +903,9 @@ market_official_install() {
     rm -f "$script"
     return 1
   fi
-  msg "$(L MSG_MARKET_0443 "$src" "$(sha256sum "$script" | awk '{print $1}')")"
+  local sha
+  sha="$(sha256sum "$script" | awk '{print $1}')"
+  msg "$(L MSG_MARKET_0443 "$src" "$sha")"
   msg ""
   msg "$(L MSG_MARKET_0444 "$url")"
   msg ""
@@ -853,6 +924,10 @@ market_official_install() {
     return 1
   fi
   rm -f "$script"
+  # 安装已成功；登记只是审计记录，写不进去不得让用户以为安装失败。
+  if ! _market_official_record "$want" "$name" "$url" "$sha"; then
+    msg_warn "$(L MSG_MARKET_0461)"
+  fi
   msg_ok "$(L MSG_MARKET_0449 "$name")"
   msg "$(L MSG_MARKET_0450)"
   _log_write "$(L MSG_MARKET_0449 "$name")"

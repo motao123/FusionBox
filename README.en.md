@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.49.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.50.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -190,16 +190,15 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.49.0**
+> Current version **v1.50.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **New `fusionbox doctor` environment self-check**: read-only, 10 checks (platform / privilege / installation / dependencies / config / service manager / Docker / disk / memory); `--json` emits fixed fields and exit code 0/1/2 is script-friendly
-- **New `fusionbox search`**: search the help text of all nine modules by keyword (case-insensitive)
-- **bash completion now actually works**: `fusionbox completion bash` prints the completion script (the old completion function was registered only inside the fusionbox process, so user shells never saw it); second-level subcommands are parsed live from the installed module sources at completion time
-- Also fixed the stale `.gitattributes` comment about tests/ (it contradicted `.gitignore`) and stopped the README verification wording from calling itself current (it now points at the latest item-by-item record)
-- Language packs gained 40 keys (3322 -> 3362); changes live in `fusion.sh`, `src/init.sh` and the new `src/lib/completion.sh`
+- **New `fusionbox status --json`**: machine-readable snapshot (platform / CPU / memory / disk / dependencies / proxy / bbr / docker / nginx / warp); fixed English ids that do not change with UI language; read-only and usable as non-root
+- **New `fusionbox market managed catalog --json`**: machine-readable catalog (catalog metadata + per-app kind and spec)
+- **Upstream-script install registry**: after a successful `market official install`, id, time, upstream script URL and script SHA-256 are recorded in `/var/lib/fusionbox/market-official-installed.tsv`; `market official list` marks installed entries and `market official installed` shows the registry; a failed write never fails the install, and entries stay explicitly unmanaged
+- Fixed a pre-existing ordering bug where the root gate ran before the language pack loaded, turning the non-root refusal message into `L: command not found`; language packs 3362 -> 3372 keys (+10)
 
 ---
 
@@ -232,6 +231,9 @@ fusionbox update --cron on|off      # Automatic update switch (weekly)
 fusionbox doctor                   # Read-only environment self-check (--json for machines)
 fusionbox search <keyword>         # Search help text across modules
 fusionbox completion bash          # Print bash completion script
+fusionbox status --json             # Machine-readable status snapshot (non-root ok)
+fusionbox market managed catalog --json  # Machine-readable managed catalog
+fusionbox market official installed # Upstream-script install registry
 ```
 
 </details>

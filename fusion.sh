@@ -33,15 +33,6 @@ case "${1:-}" in
     esac ;;
 esac
 
-case "${1:-}" in
-  help|h|version|v|doctor|doc|dr|search|find|completion|complete) ;;
-  privacy)
-    [[ "${2:-status}" == status || $EUID -eq 0 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
-  lang|language)
-    [[ "${2:-status}" == status || $EUID -eq 0 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
-  *) [[ $EUID -eq 0 || $FUSION_READONLY -eq 1 || $FUSION_HELPONLY -eq 1 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
-esac
-
 # Resolve script path through symlinks (install.sh links /usr/local/bin/fusionbox
 # to /etc/fusionbox/fusion.sh; using $0 directly would break the install layout)
 _source_path="${BASH_SOURCE[0]}"
@@ -62,6 +53,21 @@ if [[ -f "$FUSION_SRC/lib/i18n.sh" ]]; then
   [[ -n "${FUSION_LANG:-}" ]] && F_LANG="$FUSION_LANG"
   _i18n_init
 fi
+
+case "${1:-}" in
+  help|h|version|v|doctor|doc|dr|search|find|completion|complete) ;;
+  privacy)
+    [[ "${2:-status}" == status || $EUID -eq 0 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
+  lang|language)
+    [[ "${2:-status}" == status || $EUID -eq 0 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
+  # `status --json` 是只读快照，非 root 也可用（普通 status/菜单仍需 root）
+  status)
+    case "${2:-}" in
+      --json|-h|--help|help) ;;
+      *) [[ $EUID -eq 0 || $FUSION_READONLY -eq 1 || $FUSION_HELPONLY -eq 1 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
+    esac ;;
+  *) [[ $EUID -eq 0 || $FUSION_READONLY -eq 1 || $FUSION_HELPONLY -eq 1 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
+esac
 
 # Inspection exits before normal startup loads configuration, logging or telemetry.
 if [[ $FUSION_READONLY -eq 1 ]]; then
@@ -138,7 +144,12 @@ route() {
       ;;
     # System commands
     status)
-      show_status
+      case "${1:-}" in
+        --json) status_json ;;
+        -h|--help|help) msg "$(L MSG_MAIN_0123)" ;;
+        "") show_status ;;
+        *) msg_err "$(L MSG_MAIN_0124 "$1")"; msg "$(L MSG_MAIN_0123)"; return 2 ;;
+      esac
       ;;
     # 只读环境自检（--json 可机读）；见 doctor_command
     doctor|doc|dr)
@@ -265,11 +276,99 @@ show_status() {
   pause
 }
 
+# ---- Status: 机器可读快照（`fusionbox status --json`）----
+# schema_version=1；字段 id 固定英文，不随界面语言变化；只读。
+status_json() {
+  local hostname_v load1 cores mem_total mem_avail
+  local root_pct root_total root_used
+  local dep_py=false dep_docker=false dep_compose=false dep_curl=false
+
+  hostname_v="$(hostname 2>/dev/null || printf 'unknown')"
+  load1="$(awk '{print $1}' /proc/loadavg 2>/dev/null || true)"
+  cores="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || true)"
+  mem_total="$(awk '/^MemTotal:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || true)"
+  mem_avail="$(awk '/^MemAvailable:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || true)"
+  root_pct="$(df -P / 2>/dev/null | awk 'NR==2 {gsub(/%/,"",$5); if ($5 ~ /^[0-9]+$/) print $5}')"
+  root_total="$(df -h / 2>/dev/null | awk 'NR==2 {print $2}')"
+  root_used="$(df -h / 2>/dev/null | awk 'NR==2 {print $3}')"
+
+  command -v python3 &>/dev/null && dep_py=true
+  command -v docker &>/dev/null && dep_docker=true
+  _docker_compose_v2_present && dep_compose=true
+  command -v curl &>/dev/null && dep_curl=true
+
+  local cores_j=null mem_total_j=null mem_avail_j=null root_pct_j=null
+  [[ "$cores" =~ ^[0-9]+$ ]] && cores_j="$cores"
+  [[ "$mem_total" =~ ^[0-9]+$ ]] && mem_total_j="$mem_total"
+  [[ "$mem_avail" =~ ^[0-9]+$ ]] && mem_avail_j="$mem_avail"
+  [[ "$root_pct" =~ ^[0-9]+$ ]] && root_pct_j="$root_pct"
+
+  local proxy_installed=false proxy_active=false proxy_backend=null
+  if [[ -f /etc/fusionbox/proxy/current_backend ]]; then
+    proxy_installed=true
+    local _pb; _pb="$(tr -d '[:space:]' < /etc/fusionbox/proxy/current_backend 2>/dev/null || true)"
+    [[ -n "$_pb" ]] && proxy_backend="\"$(_json_escape "$_pb")\""
+    systemctl is-active fusionbox-proxy &>/dev/null && proxy_active=true
+  fi
+
+  local sb_installed=false sb_active=false
+  if [[ -x /usr/local/bin/sing-box && -d /etc/sing-box/sh ]]; then
+    sb_installed=true
+    systemctl is-active sing-box &>/dev/null && sb_active=true
+  fi
+
+  local bbr_value
+  bbr_value="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)"
+
+  local docker_installed=false docker_responsive=false docker_version=null
+  if command -v docker &>/dev/null; then
+    docker_installed=true
+    local _dv
+    _dv="$(_fb_timeout docker info --format '{{.ServerVersion}}' 2>/dev/null || true)"
+    if [[ -n "$_dv" ]]; then
+      docker_responsive=true
+      docker_version="\"$(_json_escape "$_dv")\""
+    fi
+  fi
+
+  local nginx_installed=false nginx_version=null
+  if command -v nginx &>/dev/null; then
+    nginx_installed=true
+    local _nv; _nv="$(nginx -v 2>&1 | awk -F/ '{print $2}')"
+    [[ -n "$_nv" ]] && nginx_version="\"$(_json_escape "$_nv")\""
+  fi
+
+  local warp_installed=false warp_status=null
+  if command -v warp-cli &>/dev/null; then
+    warp_installed=true
+    local _wv
+    _wv="$(_fb_timeout warp-cli status 2>/dev/null | head -1 | tr -d '\r"' || true)"
+    [[ -n "$_wv" ]] && warp_status="\"$(_json_escape "$_wv")\""
+  fi
+
+  local out
+  out='{"schema_version":1,"tool":"fusionbox","version":"'"$FUSION_VER"'",'
+  out+='"hostname":"'"$(_json_escape "$hostname_v")"'",'
+  out+='"os":{"name":"'"$(_json_escape "$F_OS_NAME")"'","version":"'"$(_json_escape "$F_OS_VER")"'","kernel":"'"$(_json_escape "$F_KERNEL")"'","arch":"'"$(_json_escape "$F_ARCH")"'"}'
+  out+=',"cpu":{"cores":'"$cores_j"',"load1":"'"$(_json_escape "$load1")"'"}'
+  out+=',"memory":{"total_mb":'"$mem_total_j"',"available_mb":'"$mem_avail_j"'}'
+  out+=',"disk":{"root_used_pct":'"$root_pct_j"',"root_used":"'"$(_json_escape "$root_used")"'","root_total":"'"$(_json_escape "$root_total")"'"}'
+  out+=',"dependencies":{"python3":'"$dep_py"',"docker":'"$dep_docker"',"docker_compose_v2":'"$dep_compose"',"curl":'"$dep_curl"'}'
+  out+=',"modules":{"proxy":{"installed":'"$proxy_installed"',"active":'"$proxy_active"',"backend":'"$proxy_backend"'}'
+  out+=',"singbox":{"installed":'"$sb_installed"',"active":'"$sb_active"'}'
+  out+=',"bbr":{"congestion_control":"'"$(_json_escape "$bbr_value")"'"}'
+  out+=',"docker":{"installed":'"$docker_installed"',"responsive":'"$docker_responsive"',"version":'"$docker_version"'}'
+  out+=',"nginx":{"installed":'"$nginx_installed"',"version":'"$nginx_version"'}'
+  out+=',"warp":{"installed":'"$warp_installed"',"status":'"$warp_status"'}}'
+  out+='}'
+  printf '%s\n' "$out"
+}
+
 # ---- Doctor: read-only environment self-check ----
 # `fusionbox doctor [--json]`
 # 只读：不安装、不改配置、不重启服务；非 root 也可运行。
 # 退出码：0 = 没有 FAIL；1 = 存在 FAIL；2 = 参数错误。
-_doctor_json_escape() {
+_json_escape() {
   local s="${1:-}"
   s="${s//\\/\\\\}"
   s="${s//\"/\\\"}"
@@ -279,7 +378,7 @@ _doctor_json_escape() {
   printf '%s' "$s"
 }
 
-_doctor_timeout() {
+_fb_timeout() {
   if command -v timeout &>/dev/null; then
     timeout 3 "$@"
   else
@@ -354,7 +453,7 @@ doctor_command() {
     _doctor_push docker "$(L MSG_DOCTOR_0009)" warn "$(L MSG_DOCTOR_0019)"
   else
     local dver=""
-    dver="$(_doctor_timeout docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+    dver="$(_fb_timeout docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
     if [[ -n "$dver" ]]; then
       _doctor_push docker "$(L MSG_DOCTOR_0009)" ok "$(L MSG_DOCTOR_0021 "$dver")"
     else
@@ -399,7 +498,7 @@ doctor_command() {
     local out='{"schema_version":1,"tool":"fusionbox","version":"'"$FUSION_VER"'","checks":['
     for ((i = 0; i < ${#d_ids[@]}; i++)); do
       (( i > 0 )) && out+=','
-      out+='{"id":"'"${d_ids[i]}"'","status":"'"${d_states[i]}"'","detail":"'"$(_doctor_json_escape "${d_details[i]}")"'"}'
+      out+='{"id":"'"${d_ids[i]}"'","status":"'"${d_states[i]}"'","detail":"'"$(_json_escape "${d_details[i]}")"'"}'
     done
     out+='],"summary":{"ok":'"$ok_n"',"warn":'"$warn_n"',"fail":'"$fail_n"'}}'
     printf '%s\n' "$out"

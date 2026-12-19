@@ -6,6 +6,21 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.50.0
+
+- **`fusionbox status --json`**：状态快照的机器可读输出（平台 / CPU / 内存 / 磁盘 / 依赖 / proxy / bbr /
+  docker / nginx / warp），字段名固定英文、不随界面语言变化；非 root 也能跑（普通
+  `fusionbox status` 仍需 root）。
+- **`fusionbox market managed catalog --json`**：受管应用目录的机器可读 JSON（目录元信息 +
+  每个应用的 kind 与 spec）。
+- **官方脚本应用现在会留一条安装登记**：`fusionbox market official install <id>` 成功后，记录 id、
+  时间、上游脚本地址与脚本 SHA-256 到 `/var/lib/fusionbox/market-official-installed.tsv`；
+  `fusionbox market official list` 会标出已安装的条目，`fusionbox market official installed`
+  查看登记明细。只记录「装过什么脚本」，升级 / 卸载 / 备份仍按上游方式（不受管）；登记写入
+  失败不会让安装失败。
+- 修复了非 root 被拒绝时的提示：之前会显示 `L: command not found` 而不是本地化的「需要 root」提示。
+- 本次只有新增，不改动已有命令的默认输出（`status` 不带 `--json` 时与原来一致）。
+
 ## v1.49.0
 
 - **新增 `fusionbox doctor` 环境自检**：一条命令看这台机器适不适合跑 FusionBox——平台、权限、
