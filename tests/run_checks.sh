@@ -563,17 +563,17 @@ fi
 check_contains "时区校验函数存在（防路径穿越）" "_system_tz_apply()" \
   grep -n '^_system_tz_apply()' "$SRC/modules/system.sh"
 
-# 16.11 发布版本号在五处保持一致
+# 16.11 发布版本号在仓库内保持一致（docs/implementation-status.md 属本地台账，不在仓库，不参与）
 ver="$(tr -d '[:space:]' < "$REPO_ROOT/version.txt")"
 ver_bad=0
 grep -Fqx "export FUSION_VER=\"$ver\"" "$SRC/init.sh" || ver_bad=1
 grep -Fq "version-$ver" "$REPO_ROOT/README.md" || ver_bad=1
+grep -Fq "version-$ver" "$REPO_ROOT/README.en.md" || ver_bad=1
 grep -Fq "v$ver" "$REPO_ROOT/docs/index.html" || ver_bad=1
-grep -Fq "v$ver" "$REPO_ROOT/docs/implementation-status.md" || ver_bad=1
 if (( ver_bad == 0 )); then
-  ok "version.txt / init.sh / README / Pages / 实施状态 版本一致 ($ver)"
+  ok "version.txt / init.sh / 双语 README / Pages 版本一致 ($ver)"
 else
-  bad "version.txt / init.sh / README / Pages / 实施状态 版本一致 ($ver)"
+  bad "version.txt / init.sh / 双语 README / Pages 版本一致 ($ver)"
 fi
 
 # ---------------------------------------------------------------------------
@@ -724,8 +724,12 @@ section "20. 应用扩容与设计文档（v1.40.0）"
 check_contains "内置目录含 vocechat 条目（digest 固定）" \
   'privoce/vocechat-server@sha256:' cat "$SRC/lib/market-catalog.v1.json"
 
-check_contains "harness 管理器设计稿存在" \
-  '分层验收' cat "$REPO_ROOT/docs/harness-design.md"
+if [[ -f "$REPO_ROOT/docs/harness-design.md" ]]; then
+  check_contains "harness 管理器设计稿存在" \
+    '分层验收' cat "$REPO_ROOT/docs/harness-design.md"
+else
+  ok "harness 管理器设计稿在本地台账（不入库），仓库检出跳过"
+fi
 
 if [[ -f "$REPO_ROOT/tests/acceptance/market_app_expansion.sh" ]] \
    && bash -n "$REPO_ROOT/tests/acceptance/market_app_expansion.sh" 2>/dev/null \
