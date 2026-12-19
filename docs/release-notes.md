@@ -6,6 +6,18 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.51.0
+
+- **新增 `fusionbox system health-check`**：定时健康巡检，四条子命令：
+  `install`（安装，每 15 分钟运行一次）/ `uninstall` / `status`（看状态与最近记录）/
+  `run`（立即手动跑一次）。
+- 每次巡检执行 `fusionbox doctor --json`，把 `ok / warn / fail` 摘要写进
+  `/var/log/fusionbox-health.log`（超过 1MB 自动裁剪）；发现失败项且
+  `/etc/fusionbox/notify.conf` 配了 Telegram 时会发一条告警（6 小时冷却，避免刷屏）；
+  没配凭据就只写本地日志，不打扰也不报错。
+- 默认不安装（需要时执行 `fusionbox system health-check install`）；`status` 可随时查看
+  是否已启用与最近几条记录。
+
 ## v1.50.1
 
 - **修复：定时告警的正文在真实 cron 里是空的**。`fusionbox system notify`（资源告警）和

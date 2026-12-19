@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.50.1-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.51.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -189,16 +189,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.50.1**
+> 当前版本 **v1.51.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **修好定时告警的正文**：资源告警（`system notify`）与流量守护（`system traffic-guard`）的生成脚本在真实 cron 里没加载语言包（`L: command not found`），告警正文为空；现脚本自加载已装配置与语言包（源码缺失也有兜底文案）。升级后在那两个菜单里各点一次「安装」即可
-- **新增 `fusionbox status --json`**：机器可读状态快照（平台 / CPU / 内存 / 磁盘 / 依赖 / proxy / bbr / docker / nginx / warp）；字段 id 固定英文、不随界面语言变化；非 root 也可只读运行
-- **新增 `fusionbox market managed catalog --json`**：受管目录的机器可读输出（catalog 元信息 + 每个应用的 kind 与 spec）
-- **官方脚本应用安装登记**：`market official install` 成功后记录 id、时间、上游脚本 URL 与脚本 SHA-256（`/var/lib/fusionbox/market-official-installed.tsv`）；`market official list` 标出已装，`market official installed` 查看登记；写入失败不影响安装，仍明确「不受管」
-- 修复根权限门禁早于语言包加载、导致非 root 拒绝提示变成 `L: command not found` 的既有顺序问题；语言包 3362 → 3372 键（+10）
+- **新增 `fusionbox system health-check`**：定时健康巡检（`install` / `uninstall` / `status` / `run`）——每 15 分钟跑一次 `fusionbox doctor --json`，把摘要写入 `/var/log/fusionbox-health.log`；发现失败项且 `notify.conf` 配了 Telegram 时发告警（6 小时冷却），没有凭据就只记本地日志
+- 健康巡检的 cron 脚本自带语言包加载（复用上一版的修正）；`status` 看最近记录，`run` 立即手动执行一次；日志 1 MB 自动裁剪
+- 语言包 3372 → 3387 键（+15）；`health-check` 已加入 `system` 帮助与命令速查
 
 ---
 
@@ -299,6 +297,7 @@ fusionbox system update          # 更新系统软件包
 fusionbox system clean           # 系统清理
 fusionbox system tools           # 系统工具子菜单
 fusionbox system reinstall       # 系统一键重装（仅 TTY，YES 门禁，不可回滚）
+fusionbox system health-check    # 定时健康巡检（install/uninstall/status/run）
 fusionbox system sshkey          # SSH 密钥管理
 fusionbox system firewall        # 防火墙管理
 fusionbox system cron            # 定时任务管理
