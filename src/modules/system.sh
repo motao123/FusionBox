@@ -34,6 +34,7 @@ system_main() {
     traffic-guard)    system_traffic_guard "$@" ;;
     notify)           system_notify "$@" ;;
     login-alert)      _require_python3 "$(L MSG_SYS_1092)" || return 1; system_login_alert "$@" ;;
+    health-check|health|hc) system_health_check "$@" ;;
     netopt)           system_netopt "$@" ;;
     tuning|tune)      _require_python3 "$(L MSG_SYS_1093)" || return 1; system_tuning "$@" ;;
     fail2ban|f2b)     _require_python3 "$(L MSG_SYS_1094)" || return 1; system_fail2ban "$@" ;;
@@ -3798,6 +3799,139 @@ system_notify() {
   done
 }
 
+# ---- 定时健康巡检（doctor 版）----
+# 比 notify（CPU/内存/磁盘阈值）更全面：每 15 分钟跑一次 `fusionbox doctor --json`，
+# 把摘要写进 /var/log/fusionbox-health.log；fail>0 且 notify.conf 有 Telegram 凭据时
+# 发送告警（6 小时冷却）。生成的 cron 脚本自己加载语言包（_fb_cron_i18n_init）。
+_HEALTH_SCRIPT="/usr/local/bin/fusionbox-health-check"
+_HEALTH_CRON="/etc/cron.d/fusionbox-health"
+_HEALTH_LOG="/var/log/fusionbox-health.log"
+_HEALTH_STATE="/var/lib/fusionbox/health-check.state"
+
+_health_install() {
+  mkdir -p /usr/local/bin /etc/fusionbox /etc/cron.d /var/lib/fusionbox /var/log || return 1
+  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state _fb_cron_i18n_init; } > "$_HEALTH_SCRIPT" || return 1
+  cat >> "$_HEALTH_SCRIPT" << 'HEOF'
+#!/bin/bash
+# FusionBox 定时健康巡检（由 fusionbox system health-check install 安装）
+# cron: /etc/cron.d/fusionbox-health（每 15 分钟）
+# 日志: /var/log/fusionbox-health.log   状态: /var/lib/fusionbox/health-check.state
+
+FUSION_BIN="${FUSION_BIN:-/usr/local/bin/fusionbox}"
+CONF="/etc/fusionbox/notify.conf"
+STATE_DIR="/var/lib/fusionbox"
+STATE="$STATE_DIR/health-check.state"
+LOG="/var/log/fusionbox-health.log"
+COOLDOWN_MIN=360
+
+_fb_cron_i18n_init
+
+umask 077
+mkdir -p "$STATE_DIR" 2>/dev/null
+exec 9>"$STATE.lock"
+flock -n 9 || exit 0
+
+log_line() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG" 2>/dev/null; }
+
+log_size=$(stat -c%s "$LOG" 2>/dev/null || echo 0)
+if [[ "$log_size" =~ ^[0-9]+$ ]] && [[ "$log_size" -gt 1048576 ]]; then
+  tail -n 500 "$LOG" > "$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG" 2>/dev/null
+fi
+touch "$LOG" 2>/dev/null
+
+[[ -x "$FUSION_BIN" ]] || exit 0
+out="$("$FUSION_BIN" doctor --json 2>/dev/null)"
+rc=$?
+summary=$(printf '%s' "$out" | grep -o '"summary":{[^}]*}' | tail -1)
+ok_n=$(printf '%s' "$summary" | sed -n 's/.*"ok":\([0-9][0-9]*\).*/\1/p')
+warn_n=$(printf '%s' "$summary" | sed -n 's/.*"warn":\([0-9][0-9]*\).*/\1/p')
+fail_n=$(printf '%s' "$summary" | sed -n 's/.*"fail":\([0-9][0-9]*\).*/\1/p')
+if [[ ! "$ok_n" =~ ^[0-9]+$ || ! "$warn_n" =~ ^[0-9]+$ || ! "$fail_n" =~ ^[0-9]+$ ]]; then
+  log_line "$(L MSG_SYS_2228 "$rc")"
+  exit 1
+fi
+fail_ids=$(printf '%s' "$out" | grep -o '"id":"[a-z0-9_-]*","status":"fail"' 2>/dev/null \
+  | sed 's/.*"id":"\([^"]*\)".*/\1/' | tr '\n' ',' | sed 's/,$//')
+line="$(L MSG_SYS_2224 "$ok_n" "$warn_n" "$fail_n")"
+[[ -n "$fail_ids" ]] && line="$line [$fail_ids]"
+log_line "$line"
+
+if [[ "$fail_n" -gt 0 ]]; then
+  LAST_ALERT=0
+  [[ -f "$STATE" ]] && . "$STATE" 2>/dev/null
+  now=$(date +%s)
+  [[ "$LAST_ALERT" =~ ^[0-9]+$ ]] || LAST_ALERT=0
+  if [[ $((now - LAST_ALERT)) -ge $((COOLDOWN_MIN * 60)) ]] && [[ -f "$CONF" ]]; then
+    t=$(grep -m1 '^TG_BOT_TOKEN=' "$CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    c=$(grep -m1 '^TG_CHAT_ID=' "$CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    if [[ -n "$t" && -n "$c" ]]; then
+      host=$(hostname 2>/dev/null || echo unknown)
+      note="$(L MSG_SYS_2225 "$host" "$fail_n" "$warn_n" "$ok_n")"
+      [[ -n "$fail_ids" ]] && note="$note [$fail_ids]"
+      if _fb_telegram_send "$t" "$c" "$note"; then
+        _fb_atomic_state "$STATE" "LAST_ALERT=$now" || exit 1
+      else
+        exit 1
+      fi
+    fi
+  fi
+fi
+HEOF
+  chmod 755 "$_HEALTH_SCRIPT" || return 1
+  cat > "$_HEALTH_CRON" << 'HCEOF'
+# FusionBox 定时健康巡检（每 15 分钟运行 fusionbox doctor）
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+*/15 * * * * root /usr/local/bin/fusionbox-health-check >/dev/null 2>&1
+HCEOF
+  chmod 644 "$_HEALTH_CRON" || return 1
+}
+
+system_health_check() {
+  _require_root
+  local action="${1:-status}"
+  case "$action" in
+    install|i|on)
+      _health_install || { msg_err "$(L MSG_SYS_2229)"; return 1; }
+      msg_ok "$(L MSG_SYS_2219 "$_HEALTH_LOG")"
+      ;;
+    uninstall|remove|rm|off)
+      if [[ ! -f "$_HEALTH_SCRIPT" && ! -f "$_HEALTH_CRON" ]]; then
+        msg_info "$(L MSG_SYS_2221)"
+        return 0
+      fi
+      rm -f "$_HEALTH_SCRIPT" "$_HEALTH_CRON" "$_HEALTH_STATE" "$_HEALTH_STATE.lock" 2>/dev/null
+      msg_ok "$(L MSG_SYS_2220)"
+      ;;
+    run|test)
+      if [[ ! -f "$_HEALTH_SCRIPT" ]]; then
+        msg_err "$(L MSG_SYS_2221)"; msg "$(L MSG_SYS_2223)"; return 1
+      fi
+      bash "$_HEALTH_SCRIPT" || return $?
+      msg_ok "$(L MSG_SYS_2222 "$_HEALTH_LOG")"
+      ;;
+    status|s|"")
+      msg_title "$(L MSG_SYS_2216)"
+      msg ""
+      if [[ -f "$_HEALTH_CRON" && -f "$_HEALTH_SCRIPT" ]]; then
+        msg_ok "$(L MSG_SYS_2217)"
+      else
+        msg_info "$(L MSG_SYS_2218)"
+      fi
+      msg "  $(L MSG_SYS_2226 "$_HEALTH_LOG")"
+      if [[ -f "$_HEALTH_LOG" ]]; then
+        msg "  $(L MSG_SYS_2227)"
+        tail -n 5 "$_HEALTH_LOG" 2>/dev/null | sed 's/^/    /'
+      fi
+      ;;
+    help|-h|--help)
+      msg "$(L MSG_SYS_2223)"
+      ;;
+    *)
+      _module_unknown_cmd "system health-check" "$action" ;;
+  esac
+}
+
 # ---- SSH 登录 Telegram 通知 ----
 system_login_alert() {
   _require_root
@@ -4788,6 +4922,7 @@ system_help() {
   msg "$(L MSG_SYS_2141)"
   msg "$(L MSG_SYS_2142)"
   msg "$(L MSG_SYS_2143)"
+  msg "$(L MSG_SYS_2215)"
   msg "$(L MSG_SYS_2144)"
   msg "$(L MSG_SYS_2145)"
   msg "$(L MSG_SYS_2146)"
