@@ -6,6 +6,14 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.52.1
+
+- **仓库不再包含 `tests/`**：测试资产只保留在本地与验证服务器（`.gitignore` 排除，`.gitattributes`
+  的 `export-ignore` 继续保证发布包不含测试）。CI 的 `syntax` 回到纯静态门禁，不再在仓库内跑
+  `tests/run_checks.sh`。
+- 上一版 v1.52.0 的功能（`compose-backup dbdump / dbrestore` 数据库逻辑备份）保持不变；
+  本次没有功能变化。
+
 ## v1.52.0
 
 - **`compose-backup` 支持数据库逻辑备份**：

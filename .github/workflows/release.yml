@@ -92,13 +92,6 @@ jobs:
           head -n 200 docs/release-notes.md | grep -m1 -q "^## v$version\([[:space:]]\|$\)"             || { echo "docs/release-notes.md 顶部小节不是 v$version（发版前必须补写面向使用者的说明）"; exit 1; }
           echo "version.txt / init.sh / README / Pages / 使用者说明 版本一致: $version"
 
-      - name: Behavior regression (run_checks.sh)
-        run: |
-          set -e
-          bash tests/run_checks.sh
-        env:
-          PYTHONDONTWRITEBYTECODE: '1'
-
   # ---------------------------------------------------------------- 打标签时发布
   release:
     if: startsWith(github.ref, 'refs/tags/')
@@ -120,7 +113,7 @@ jobs:
           grep -Fqx "export FUSION_VER=\"$version\"" src/init.sh
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      # tests/ 随仓库提供，但 .gitattributes 的 export-ignore 让发布包不含测试资产。
+      # tests/ 不入库（.gitignore + .gitattributes 的 export-ignore），发布包不含测试资产。
       - name: Package complete distribution
         run: |
           git archive --format=tar.gz --prefix=FusionBox/ -o FusionBox-${{ steps.version.outputs.tag }}.tar.gz HEAD

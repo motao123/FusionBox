@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.52.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.52.1-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -182,24 +182,24 @@ Run from scratch on a **freshly installed Ubuntu 22.04** (Docker CE 29.8.1 + Com
 | `netopt_sysctl.sh` | Real kernel network parameter changes + snapshot restore with zero drift | 11 / 11 |
 | `cloudflare_guard.sh` | CF load-adaptive shield on + API IP ban (minimal-privilege Token) | 21 / 21 |
 
-> The table above is the verification conclusion for the local test assets; `tests/` ships with the repo, full regression runs locally and on the verification server, and release packages exclude tests (`.gitattributes` `export-ignore`).
+> The table above is the verification conclusion for the local test assets; `tests/` is not committed to the repo, full regression runs locally and on the verification server.
 
 The `two_host.sh` 36 / 36 was re-run on 2026-12-19 on Debian 13 (now covering G15 `cluster sshout connect` and G16 `system rsync` remote execution); the other counts are from the v1.43.10 baseline.
 
-CI uses the same pipeline on both repos (GitHub / CNB): `syntax` (script syntax + Python artifacts + i18n bilingual contract audit + bilingual README gate + Pages facts + compose exposure audit + version consistency, **plus the `tests/run_checks.sh` behavior regression**) -> `release` (tag-triggered only, produces a verified release package). **`tests/` ships with the repo** (`.gitattributes` `export-ignore` keeps tests out of release assets and installed trees); `tests/comprehensive_test.sh` and `tests/acceptance/` need root/Docker/network, so they do not run in CI and are executed locally and on the verification server instead.
+CI only does static checks (see below), and both repos (GitHub / CNB) use the same pipeline: `syntax` (script syntax + Python artifacts + i18n bilingual contract audit + version consistency across six places, including the user-facing `docs/release-notes.md`) -> `release` (tag-triggered only, produces a verified release package). **Test assets are not committed**: `tests/` lives only locally and on the verification server (`.gitignore` blocks it and `.gitattributes` sets `export-ignore`, a double lock; the release package never contains tests anyway), full regression runs locally and on real hardware.
 
 ---
 
 ## Recent Changes
 
-> Current version **v1.52.0**
+> Current version **v1.52.1**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`compose-backup` now has logical database backups**: `fusionbox panels compose-backup dbdump <project> <archive> --confirm-online-dump` uses the database's native online dump (PostgreSQL `pg_dump --clean --if-exists` per database / MySQL and MariaDB `mysqldump --single-transaction`) into an archive with a manifest and SHA-256; `dbrestore <project> <archive> --confirm-db-restore` verifies it first and restores database by database (creates a missing database, psql `ON_ERROR_STOP`)
-- **`tests/` now ships with the repo and runs in CI**: the GitHub `syntax` job and the CNB `syntax` stage run `tests/run_checks.sh` (no root/Docker/network, behavior regression); `tests/acceptance/` still needs Docker/root and runs only locally and on the verification server; release packages still exclude tests via `.gitattributes` `export-ignore`
-- Language packs 3387 -> 3390 keys (+3); `compose-backup` help and hints updated
+- **The repository no longer contains `tests/`**: test assets stay only locally and on the verification server (`.gitignore` excludes them, plus `.gitattributes` `export-ignore` as a double lock); the CI `syntax` job is back to static gates only (no more `tests/run_checks.sh`), and release packages never contained tests anyway
+- Features from the previous release (`compose-backup dbdump/dbrestore` logical database backup) are unaffected; no functional change in this release
+- Language pack key count unchanged (3390); README and release notes now match this policy
 
 ---
 

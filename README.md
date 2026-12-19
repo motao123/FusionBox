@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.52.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.52.1-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -181,24 +181,24 @@ fusionbox completion bash             # 输出 bash 补全脚本
 | `netopt_sysctl.sh` | 内核网络参数真实改值 + 快照恢复零漂移 | 11 / 11 |
 | `cloudflare_guard.sh` | CF 负载自适应开盾 + API 封 IP（最小权限 Token） | 21 / 21 |
 
-> 上表为本地测试资产的验证结论；`tests/` 随仓库提供，完整回归在本地与验证服务器执行；发布包不含测试（`.gitattributes` 的 `export-ignore`）。
+> 上表为本地测试资产的验证结论；`tests/` 不入库，完整回归在本地与验证服务器执行。
 
 其中 `two_host.sh` 的 36 / 36 为 2026-12-19 在 Debian 13 上复跑的结果（新增覆盖 G15 `cluster sshout connect` 与 G16 `system rsync` 远端执行）；其余计数沿用 v1.43.10 基线。
 
-CI 两个仓库（GitHub / CNB）同一口径：`syntax`（脚本语法 + Python 产物 + i18n 双语契约审计 + 双语 README 门禁 + Pages facts + compose 暴露审计 + 版本一致性，**外加 `tests/run_checks.sh` 行为回归**）→ `release`（仅 tag 触发，产出校验过的发布包）。**`tests/` 随仓库提供**（`.gitattributes` 的 `export-ignore` 保证发布包与安装器部署内容不含测试）；`tests/comprehensive_test.sh` 与 `tests/acceptance/` 需要 root/Docker/网络，不进 CI，在本地与验证服务器执行。
+CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径：`syntax`（脚本语法 + Python 产物 + i18n 双语契约审计 + 六处版本一致性，含面向使用者的 `docs/release-notes.md`）→ `release`（仅 tag 触发，产出校验过的发布包）。**测试资产不入库**：`tests/` 只存本地与验证服务器（`.gitignore` 屏蔽 + `.gitattributes` 的 `export-ignore` 双保险，发布包本就不含测试），完整回归在本地与真机执行。
 
 ---
 
 ## 最近更新
 
-> 当前版本 **v1.52.0**
+> 当前版本 **v1.52.1**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **`compose-backup` 新增数据库逻辑备份**：`fusionbox panels compose-backup dbdump <项目> <归档> --confirm-online-dump` 用数据库原生在线转储（PostgreSQL `pg_dump --clean --if-exists` 按库 / MySQL·MariaDB `mysqldump --single-transaction`）打包为带 manifest 与 SHA-256 的归档；`dbrestore <项目> <归档> --confirm-db-restore` 校验后逐库恢复（缺库自动建，psql `ON_ERROR_STOP`）
-- **`tests/` 随仓库提供并进 CI**：GitHub `syntax` job 与 CNB `syntax` stage 现在会跑 `tests/run_checks.sh`（无需 root/Docker/网络，行为回归）；`tests/acceptance/` 仍需 Docker/root，只在本地与验证服务器跑；发布包仍由 `.gitattributes` 的 `export-ignore` 排除测试
-- 语言包 3387 → 3390 键（+3）；`compose-backup` 帮助与提示同步更新
+- **仓库不再包含 `tests/`**：测试资产只留本地与验证服务器（`.gitignore` 排除 + `.gitattributes` 的 `export-ignore` 双保险）；CI 的 `syntax` 回到纯静态门禁（不再跑 `tests/run_checks.sh`），发布包本来就不含测试
+- 上一版的功能（`compose-backup dbdump/dbrestore` 数据库逻辑备份）不受影响；本次无功能变化
+- 语言包键数不变（3390）；README / 发布说明同步该口径
 
 ---
 
