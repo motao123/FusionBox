@@ -3176,13 +3176,15 @@ TEOF
 _traffic_guard_install_bin() {
   mkdir -p /usr/local/bin /etc/fusionbox /var/lib/fusionbox /var/log
 
-  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state; } > /usr/local/bin/fusionbox-traffic-guard || return 1
+  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state _fb_cron_i18n_init; } > /usr/local/bin/fusionbox-traffic-guard || return 1
   cat >> /usr/local/bin/fusionbox-traffic-guard << 'TGEOF'
 #!/bin/bash
 # FusionBox 流量阈值保护脚本（由 fusionbox system traffic-guard 安装）
 # 配置: /etc/fusionbox/traffic-guard.conf
 # 状态: /var/lib/fusionbox/traffic-guard.state
 # 日志: /var/log/fusionbox-traffic-guard.log
+
+_fb_cron_i18n_init
 
 CONF="/etc/fusionbox/traffic-guard.conf"
 STATE_DIR="/var/lib/fusionbox"
@@ -3532,6 +3534,25 @@ _fb_atomic_state() (
   printf '%s\n' "$value" > "$staged" && mv -T "$staged" "$target"
 )
 
+# cron 生成的脚本（fusionbox-traffic-guard / fusionbox-notify-check）用：
+# cron 直接执行脚本，不经过 fusionbox 初始化，`L` 未定义会把告警正文取成空串
+# （实测 cron 下 `L: command not found`，资源/流量告警等于失效）。
+# 这里只读加载已安装的 common + 配置语言 + 语言包；不改配置、不写状态、不发遥测。
+_fb_cron_i18n_init() {
+  local src="${FUSION_SRC:-/etc/fusionbox/src}"
+  if [[ -r "$src/lib/common.sh" ]]; then
+    FUSION_SRC="$src"
+    # shellcheck disable=SC1091
+    . "$src/lib/common.sh" 2>/dev/null || true
+    if declare -F _load_config >/dev/null 2>&1; then _load_config 2>/dev/null || true; fi
+    if declare -F _i18n_init >/dev/null 2>&1; then _i18n_init 2>/dev/null || true; fi
+  fi
+  if ! declare -F L >/dev/null 2>&1; then
+    # 源码不可读时的兜底：至少保留键名与参数，绝不发空消息/静默失败
+    L() { local k="$1"; shift || true; printf '%s' "$k"; if (( $# )); then printf ' %s' "$@"; fi; }
+  fi
+}
+
 # 用法: _notify_send "消息文本"（不会打印 token）
 _notify_send() (
   set +x
@@ -3555,12 +3576,14 @@ _notify_send() (
 _notify_install_check() {
   mkdir -p /usr/local/bin /etc/fusionbox /var/lib/fusionbox /var/log
 
-  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state; } > /usr/local/bin/fusionbox-notify-check || return 1
+  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state _fb_cron_i18n_init; } > /usr/local/bin/fusionbox-notify-check || return 1
   cat >> /usr/local/bin/fusionbox-notify-check << 'NEOF'
 #!/bin/bash
 # FusionBox 资源告警检查（由 fusionbox system notify 安装）
 # 配置: /etc/fusionbox/notify.conf  状态: /var/lib/fusionbox/notify.state
 # 日志: /var/log/fusionbox-notify.log
+
+_fb_cron_i18n_init
 
 CONF="/etc/fusionbox/notify.conf"
 STATE_DIR="/var/lib/fusionbox"

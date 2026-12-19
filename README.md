@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.50.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.50.1-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -189,11 +189,12 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.50.0**
+> 当前版本 **v1.50.1**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
+- **修好定时告警的正文**：资源告警（`system notify`）与流量守护（`system traffic-guard`）的生成脚本在真实 cron 里没加载语言包（`L: command not found`），告警正文为空；现脚本自加载已装配置与语言包（源码缺失也有兜底文案）。升级后在那两个菜单里各点一次「安装」即可
 - **新增 `fusionbox status --json`**：机器可读状态快照（平台 / CPU / 内存 / 磁盘 / 依赖 / proxy / bbr / docker / nginx / warp）；字段 id 固定英文、不随界面语言变化；非 root 也可只读运行
 - **新增 `fusionbox market managed catalog --json`**：受管目录的机器可读输出（catalog 元信息 + 每个应用的 kind 与 spec）
 - **官方脚本应用安装登记**：`market official install` 成功后记录 id、时间、上游脚本 URL 与脚本 SHA-256（`/var/lib/fusionbox/market-official-installed.tsv`）；`market official list` 标出已装，`market official installed` 查看登记；写入失败不影响安装，仍明确「不受管」

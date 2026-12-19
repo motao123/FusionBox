@@ -6,6 +6,15 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.50.1
+
+- **修复：定时告警的正文在真实 cron 里是空的**。`fusionbox system notify`（资源告警）和
+  `fusionbox system traffic-guard`（流量守护）安装的定时脚本此前没有加载 FusionBox 的语言包，
+  cron 平时执行时取不到告警文案（日志/通知里是空消息）。现在两个脚本启动时会自己只读加载
+  已安装的配置与语言包（跟随你的界面语言），源码缺失时也有可读的兜底文本。
+- 如果你已经在用这两项：升级后到 `fusionbox system notify` / `fusionbox system traffic-guard`
+  菜单里各重新点一次「安装」（资源告警是第 3 项），让新脚本落盘即可，其他配置不用动。
+
 ## v1.50.0
 
 - **`fusionbox status --json`**：状态快照的机器可读输出（平台 / CPU / 内存 / 磁盘 / 依赖 / proxy / bbr /
