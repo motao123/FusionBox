@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.55.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.56.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -192,14 +192,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.55.0**
+> Current version **v1.56.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **New public documentation site**: a new GitHub Pages page `guide.html` (source `docs/guide.html`) - quick start (install / `doctor` self-check / language / update / uninstall), 9-module cheat sheet, automation and integrations (JSON output, Prometheus metrics, MCP read-only tools, `cluster health`, Webhook alerts), app market, backup and migration, security and privacy, FAQ and links; shares the light/dark theme with the homepage
-- **Entry points wired**: homepage nav / hero button / footer and both READMEs now link to "Docs"; the page includes real command examples (`metrics` output shape, `cluster health` JSON, `mcp` config snippet, Webhook format table, `health-check` usage)
-- Docs-only release: no command behavior changed; language packs stay at 3409 keys; the page states it matches v1.55.0
+- **New `fusionbox market managed outdated [--json]`**: offline check for catalog updates of installed managed apps - declarative entries compare the stored snapshot per service against the current catalog (`update=images` or `reinstall`), pinned-digest legacy entries use container engine RepoDigests, plain tags / undecidable entries are marked `uncheckable`, removed apps `removed`; reports `current/outdated/uncheckable/removed` totals
+- **Docker daily commands**: `fusionbox panels docker logs <NAME> [--tail N]` (validates the container exists then prints logs) and `fusionbox panels docker stats [NAME] [--json]` (table or NDJSON resource snapshot; `--json` for scripts)
+- Language pack key count unchanged (3409); `market managed` help and tests updated
 
 ---
 
@@ -238,6 +238,9 @@ fusionbox market official installed # Upstream-script install registry
 fusionbox metrics                  # Prometheus text metrics (--textfile for node_exporter)
 fusionbox mcp                      # Read-only MCP stdio server (for AI agents)
 fusionbox cluster health --json    # Aggregate health check across nodes
+fusionbox panels docker logs <NAME> --tail 200  # Container logs (last 200 lines)
+fusionbox panels docker stats [NAME] [--json]  # Container resource snapshot (--json = NDJSON)
+fusionbox market managed outdated [--json]  # Check managed apps for catalog updates
 ```
 
 </details>

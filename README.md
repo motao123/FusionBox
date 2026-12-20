@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.55.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.56.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -191,14 +191,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.55.0**
+> 当前版本 **v1.56.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增公开文档站**：GitHub Pages 新页面 `guide.html`（源码 `docs/guide.html`）——快速开始（安装 / `doctor` 自检 / 语言 / 更新 / 卸载）、9 大模块速查、自动化与集成（JSON 输出、Prometheus 指标、MCP 只读工具、`cluster health`、Webhook 告警）、应用市场、备份与迁移、安全与隐私、FAQ 与链接；与首页共用深浅色主题
-- **入口打通**：首页导航 / 首屏按钮 / 页脚与中英 README 顶部均加入「文档 / Docs」入口；文档页内含真实命令示例（`metrics` 输出结构、`cluster health` JSON、`mcp` 配置片段、Webhook 格式表、`health-check` 用法）
-- 本版只新增文档与入口，不改动任何命令行为；语言包 3409 键不变；文档标注对应 v1.55.0
+- **新增 `fusionbox market managed outdated [--json]`**：离线检查已安装受管应用是否有目录更新——声明式条目逐服务比对已存快照与当前目录镜像（标注 `update=images` 或 `reinstall`），固定摘要的 legacy 条目用容器引擎 RepoDigests 判定，纯标签/无法判定标 `uncheckable`，已下架标 `removed`；返回 `current/outdated/uncheckable/removed` 汇总
+- **Docker 日常命令补齐**：`fusionbox panels docker logs <NAME> [--tail N]`（校验容器存在后输出日志）与 `fusionbox panels docker stats [NAME] [--json]`（表格或 NDJSON 资源快照，`--json` 便于脚本采集）
+- 语言包键数不变（3409）；`market managed` 帮助与测试同步更新
 
 ---
 
@@ -237,6 +237,9 @@ fusionbox market official installed # 官方脚本应用安装登记
 fusionbox metrics                  # Prometheus 文本指标（--textfile 写文件）
 fusionbox mcp                      # 只读 MCP stdio 服务器（供 AI Agent）
 fusionbox cluster health --json    # 多机健康巡检汇总
+fusionbox panels docker logs <NAME> --tail 200  # 容器日志（末尾 200 行）
+fusionbox panels docker stats [NAME] [--json]  # 容器资源快照（--json 为 NDJSON）
+fusionbox market managed outdated [--json]  # 检查受管应用目录更新
 ```
 
 </details>
