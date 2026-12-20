@@ -465,6 +465,9 @@ LimitNOFILE=infinity
 [Install]
 WantedBy=multi-user.target
 SEOF
+  if [[ "${_FB_PROXY_ISOLATED:-0}" == "1" ]]; then
+    return 0
+  fi
   systemctl daemon-reload 2>/dev/null
   systemctl enable fusionbox-proxy 2>/dev/null
 }
@@ -478,11 +481,13 @@ proxy_uninstall() {
   local native=0 upstream=0 path be rc=0
   local native_links=()
   [[ -d "$P_BASE_DIR" ]] && native=1
-  _singbox_233_installed && upstream=1
-  for be in xray v2ray sing-box clash-meta; do
-    path="/usr/local/bin/$be"
-    _proxy_link_points_to "$path" "$P_BIN_DIR/$be" && native_links+=("$path")
-  done
+  if [[ "${_FB_PROXY_ISOLATED:-0}" != "1" ]]; then
+    _singbox_233_installed && upstream=1
+    for be in xray v2ray sing-box clash-meta; do
+      path="/usr/local/bin/$be"
+      _proxy_link_points_to "$path" "$P_BIN_DIR/$be" && native_links+=("$path")
+    done
+  fi
   if [[ $native -eq 0 && $upstream -eq 0 ]]; then
     msg_warn "$(L MSG_PROXY_0126)"
     return 0
@@ -496,10 +501,14 @@ proxy_uninstall() {
       fi
     done
     if [[ $owned_unit -eq 1 ]]; then
-      systemctl stop fusionbox-proxy || return $?
-      systemctl disable fusionbox-proxy || return $?
+      if [[ "${_FB_PROXY_ISOLATED:-0}" != "1" ]]; then
+        systemctl stop fusionbox-proxy || return $?
+        systemctl disable fusionbox-proxy || return $?
+      fi
       rm -f "$unit" || return $?
-      systemctl daemon-reload || return $?
+      if [[ "${_FB_PROXY_ISOLATED:-0}" != "1" ]]; then
+        systemctl daemon-reload || return $?
+      fi
     fi
     for path in "${native_links[@]}"; do
       rm -f "$path" || return $?
@@ -1093,6 +1102,18 @@ _proxy_user_mutate() {
   return 0
 }
 
+_proxy_user_restore_conf_only() {
+  local backup="$1"
+  if [[ -d "$backup/conf" && -d "$P_CONF_DIR" ]]; then
+    cp -a "$backup/conf/." "$P_CONF_DIR/" 2>/dev/null || true
+  fi
+  if [[ -f "$P_BASE_DIR/users.json" ]]; then
+    python3 -B "$FUSION_SRC/lib/proxy_users.py" reconcile >/dev/null 2>&1 || true
+  elif [[ -f "$backup/users.json" ]]; then
+    cp -a "$backup/users.json" "$P_BASE_DIR/users.json" 2>/dev/null || true
+  fi
+}
+
 _proxy_user_enforce() {
   local backup rc
   backup=$(_proxy_user_backup) || return 1
@@ -1100,10 +1121,10 @@ _proxy_user_enforce() {
   rc=$?
   if [[ $rc -eq 3 ]]; then
     if ! _proxy_rebuild_config; then
-      _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
+      _proxy_user_restore_conf_only "$backup"; rm -rf "$backup"; return 1
     fi
     if ! FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1; then
-      _proxy_user_restore "$backup"
+      _proxy_user_restore_conf_only "$backup"
       FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1 || true
       rm -rf "$backup"; return 1
     fi
@@ -1111,7 +1132,7 @@ _proxy_user_enforce() {
     return 0
   fi
   if [[ $rc -ne 0 ]]; then
-    _proxy_user_restore "$backup"
+    _proxy_user_restore_conf_only "$backup"
   fi
   rm -rf "$backup"
   return "$rc"

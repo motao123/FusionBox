@@ -671,9 +671,11 @@ def cmd_enforce(paths, args, json_output):
         used = row['base_bytes'] + counter['uplink'] + counter['downlink']
         if used > row['quota_bytes']:
             exceeded.append((row, used))
+    # Persist the snapshot immediately after the counters were reset: any later
+    # failure (node config write, rebuild, restart) must never drop this epoch's usage.
+    if _add_live_to_base(meta, live):
+        _save_meta(paths, meta)
     if not exceeded:
-        if _add_live_to_base(meta, live):
-            _save_meta(paths, meta)
         result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'proxy-users', 'subaction': 'enforce',
                   'changed': False, 'checked': len(rows), 'disabled': []}
         if json_output:
@@ -682,7 +684,6 @@ def cmd_enforce(paths, args, json_output):
             print('No over-quota users.')
         return 0
     changed_nodes = {}
-    _add_live_to_base(meta, live)
     disabled = []
     for row, used in exceeded:
         path = paths['conf'] / (row['node'] + '.json')
@@ -712,6 +713,31 @@ def cmd_enforce(paths, args, json_output):
         print('Disabled %d over-quota user(s): %s' % (
             len(disabled), ', '.join('%s/%s' % (item['node'], item['user']) for item in disabled)))
     return 3
+
+
+def cmd_reconcile(paths, args, json_output):
+    if args:
+        raise ValueError('reconcile takes no arguments')
+    meta = _load_meta(paths)
+    changed = False
+    if meta.get('nodes'):
+        for stem, _path, _data, inbound in _iter_nodes(paths):
+            clients = inbound.get('settings', {}).get('clients') or []
+            active = {client.get('email') for client in clients if isinstance(client, dict)}
+            users = ((meta.get('nodes') or {}).get(stem) or {}).get('users') or {}
+            for name, entry in users.items():
+                if not isinstance(entry, dict):
+                    continue
+                email = entry.get('email') or _email(stem, name)
+                if email in active and entry.get('disabled'):
+                    entry['disabled'] = False
+                    changed = True
+        if changed:
+            _save_meta(paths, meta)
+    if json_output:
+        print(json.dumps({'schema_version': 1, 'tool': 'fusionbox', 'action': 'proxy-users',
+                          'subaction': 'reconcile', 'changed': changed}, ensure_ascii=False, sort_keys=True))
+    return 0
 
 
 def _schedule_script(paths):
@@ -779,7 +805,8 @@ def cmd_schedule(paths, args, json_output):
 def main(argv=None):
     parser = __import__('argparse').ArgumentParser(prog='fusionbox proxy user')
     parser.add_argument('action', choices=('list', 'add', 'del', 'link', 'usage', 'quota',
-                                           'disable', 'enable', 'reset', 'enforce', 'snapshot', 'schedule'))
+                                           'disable', 'enable', 'reset', 'enforce', 'snapshot', 'reconcile',
+                                           'schedule'))
     parser.add_argument('args', nargs='*')
     parser.add_argument('--quota-gb', default=None, help='Quota in GB for add')
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
@@ -808,6 +835,8 @@ def main(argv=None):
             return cmd_enforce(paths, parsed.args, parsed.json)
         if parsed.action == 'snapshot':
             return cmd_snapshot(paths, parsed.args, parsed.json)
+        if parsed.action == 'reconcile':
+            return cmd_reconcile(paths, parsed.args, parsed.json)
         if parsed.action == 'schedule':
             if parsed.quota_gb is not None:
                 raise ValueError('--quota-gb applies only to add')
