@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.57.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.58.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -53,6 +53,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 ```bash
 # 1. 安装（自动补齐缺失依赖；命令本身需要系统已带 curl 或 wget）
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
+
+# 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.58.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -191,14 +194,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.57.0**
+> 当前版本 **v1.58.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox report --html <FILE>`**：只读生成自包含单页 HTML 体检报告（深浅色自适应）——汇总主机/OS/CPU/内存/磁盘、4 项依赖、9 模块状态与 `doctor` 检查明细+汇总；`--html -` 输出到 stdout，写文件原子替换 0644；非 root 可用
-- **补齐开源社区工程文件**：`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/bug_report.yml`、`.github/ISSUE_TEMPLATE/feature_request.yml` 与 `.github/PULL_REQUEST_TEMPLATE.md`
-- 公开文档站 `docs/guide.html` 新增 HTML 体检报告小节；README 双语速查同步；语言包 3409 → 3413 键（+4）
+- **`install.sh` 支持 `--version vX.Y.Z`**：指定版本安装/回滚——仅按该 tag 的 `SHA256SUMS` 校验并按资产名校验；钉定版本下载失败时只会用镜像重试同一 tag，绝不回退到 main 快照或本地树；解包后还会核对 `version.txt` 与目标版本一致；`--help` 与非法参数（rc=2）均有明确提示
+- **新增 Docker 试用镜像**：`Dockerfile` + `.dockerignore` + GHCR 工作流（tag 推送 `ghcr.io/motao123/fusionbox:<tag>` 与 `latest`，手动 `workflow_dispatch` 推 `edge`）；容器内可直接 `docker run --rm fusionbox doctor` / `status --json` / `report --html -`
+- 公开文档站 `docs/guide.html` 同步版本钉定与 Docker 试用法；README 双语、`release-notes.md` 1.58.0；语言包 3413 → 3417 键（+4）
 
 ---
 

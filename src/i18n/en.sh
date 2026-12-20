@@ -3465,3 +3465,9 @@ MSG_MAIN_0127="  %sreport%s           Render a self-contained HTML health report
 MSG_REPORT_0001="Usage: fusionbox report --html <file|->"
 MSG_REPORT_0002="Invalid argument: %s"
 MSG_REPORT_0003="python3 is required to render the HTML report"
+
+# ---- v1.58.0 install.sh --version ----
+MSG_INST_0036="Installing requested version %s (checksum-verified release package)..."
+MSG_INST_0037="Usage: install.sh [--version vX.Y.Z]"
+MSG_INST_0038="Invalid version: %s (example: v1.57.0)"
+MSG_INST_0039="Version verification failed: expected %s, got %s"
