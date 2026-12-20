@@ -1,0 +1,28 @@
+name: 功能建议
+description: 提一个新功能、改进或文档建议
+title: "[feat] "
+labels: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 当前痛点 / 使用场景
+      description: 你在什么场景下遇到的问题，现有命令哪里不够用
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的方案
+      description: 希望是什么命令形态？是否需要 --json / --dry-run / 非交互支持？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+  - type: markdown
+    attributes:
+      value: |
+        说明：FusionBox 定位为 SSH 原生的 CLI 运维工具箱（不是 Web 面板）。
+        建议尽量给出命令形态、输出是否需机器可读，以及是否涉及破坏性操作。

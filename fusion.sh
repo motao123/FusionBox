@@ -55,7 +55,7 @@ if [[ -f "$FUSION_SRC/lib/i18n.sh" ]]; then
 fi
 
 case "${1:-}" in
-  help|h|version|v|doctor|doc|dr|search|find|completion|complete|metrics|prometheus|mcp) ;;
+  help|h|version|v|doctor|doc|dr|search|find|completion|complete|metrics|prometheus|mcp|report) ;;
   privacy)
     [[ "${2:-status}" == status || $EUID -eq 0 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
   lang|language)
@@ -170,6 +170,10 @@ route() {
     # 只读 MCP stdio 服务器（doctor / status / search / market catalog）
     mcp)
       mcp_command "$@"
+      ;;
+    # 自包含 HTML 体检报告（只读）
+    report)
+      report_command "$@"
       ;;
     version|v)
       msg "$FUSION_CODENAME v$FUSION_VER"
@@ -472,6 +476,32 @@ mcp_command() {
     *) msg_err "$(L MSG_METRICS_0002 "$arg")"; return 2 ;;
   esac
   exec python3 -B "$FUSION_SRC/lib/mcp_server.py"
+}
+
+# ---- HTML 体检报告（`fusionbox report --html <文件|->`）----
+# 只读生成自包含单页 HTML：主机/内存/磁盘/依赖/模块状态与 doctor 检查结果。
+report_command() {
+  local target="" have=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --html)
+        shift || true
+        [[ -n "${1:-}" ]] || { msg_err "$(L MSG_REPORT_0002 "--html")"; msg "$(L MSG_REPORT_0001)"; return 2; }
+        target="$1"; have=1 ;;
+      --html=*)
+        target="${1#--html=}"
+        [[ -n "$target" ]] || { msg_err "$(L MSG_REPORT_0002 "--html")"; msg "$(L MSG_REPORT_0001)"; return 2; }
+        have=1 ;;
+      -h|--help|help) msg "$(L MSG_REPORT_0001)"; return 0 ;;
+      *) msg_err "$(L MSG_REPORT_0002 "$1")"; msg "$(L MSG_REPORT_0001)"; return 2 ;;
+    esac
+    shift
+  done
+  if [[ "$have" != "1" ]]; then
+    msg_err "$(L MSG_REPORT_0002 "--html")"; msg "$(L MSG_REPORT_0001)"; return 2
+  fi
+  command -v python3 >/dev/null 2>&1 || { msg_err "$(L MSG_REPORT_0003)"; return 1; }
+  python3 -B "$FUSION_SRC/lib/report.py" --html "$target"
 }
 
 # ---- Doctor: read-only environment self-check ----
@@ -1155,6 +1185,7 @@ show_help() {
   msg "$(L MSG_MAIN_0122 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0125 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0126 "${F_GREEN}" "${F_RESET}")"
+  msg "$(L MSG_MAIN_0127 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0063 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0064 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0065 "${F_GREEN}" "${F_RESET}")"

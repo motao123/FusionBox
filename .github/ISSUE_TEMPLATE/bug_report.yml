@@ -1,0 +1,52 @@
+name: Bug 反馈
+description: 报告可复现的问题（功能异常 / 输出错误 / 文档错误）
+title: "[bug] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        安全漏洞请勿在此公开，按 `SECURITY.md` 私密报告。
+        提交前请去掉主机名、IP、域名、令牌等敏感信息。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 实际现象与期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. fusionbox version
+        2. fusionbox doctor --json
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FusionBox 版本
+      placeholder: v1.57.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 系统与架构
+      placeholder: Debian 13 / amd64
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: doctor 摘要（脱敏）
+      description: 贴出 fusionbox doctor 或 doctor --json 的关键信息（去掉主机名/IP/域名）
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志 / 输出（脱敏）
+      render: text

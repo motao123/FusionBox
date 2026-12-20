@@ -3459,3 +3459,9 @@ MSG_SYS_2238="Invalid webhook URL (must be http(s):// without spaces, quotes or 
 MSG_SYS_2239="Unknown webhook format: %s"
 MSG_SYS_2240="Failed to save webhook"
 MSG_SYS_2241="Webhook delivery failed"
+
+# ---- v1.57.0 HTML health report ----
+MSG_MAIN_0127="  %sreport%s           Render a self-contained HTML health report (--html <file|->)"
+MSG_REPORT_0001="Usage: fusionbox report --html <file|->"
+MSG_REPORT_0002="Invalid argument: %s"
+MSG_REPORT_0003="python3 is required to render the HTML report"

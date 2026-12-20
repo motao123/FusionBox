@@ -3459,3 +3459,9 @@ MSG_SYS_2238="Webhook URL 无效（须为 http(s)://，且不含空白、引号�
 MSG_SYS_2239="未知 Webhook 格式: %s"
 MSG_SYS_2240="Webhook 保存失败"
 MSG_SYS_2241="Webhook 发送失败"
+
+# ---- v1.57.0 HTML 体检报告 ----
+MSG_MAIN_0127="  %sreport%s           生成自包含 HTML 体检报告（--html <文件|->）"
+MSG_REPORT_0001="用法: fusionbox report --html <文件|->"
+MSG_REPORT_0002="参数错误: %s"
+MSG_REPORT_0003="需要 python3 才能生成 HTML 报告"
