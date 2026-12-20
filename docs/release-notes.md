@@ -6,6 +6,19 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.54.0
+
+- **新增通用 Webhook 通知渠道**：`fusionbox system notify webhook [show | set <URL> [格式] | off | test]`，
+  在 `/etc/fusionbox/notify.conf` 里写 `WEBHOOK_URL` / `WEBHOOK_FORMAT`（0600；`show` 只显示主机，不打印完整 URL）。
+  支持 `feishu`（飞书群机器人）/ `dingtalk`（钉钉）/ `wecom`（企业微信）/ `ntfy` / `generic`（`{"text": "..."}`），
+  默认 `auto` 按主机名自动识别。URL 仅通过 curl 的 stdin 配置传入（不出现在进程参数里），消息体经 0600 临时文件传递。
+- **三套定时告警脚本统一接入**：`notify-check`（资源阈值）、`traffic-guard`（流量阈值）、`health-check`（doctor
+  巡检）现在都支持「Telegram 和/或 Webhook」：只配 Webhook 时无需 Telegram 凭据也能告警；两个都配则各自发送，
+  冷却 / 重试 / 状态语义保持不变；原 Telegram 行为不变（菜单保存 TG 配置时也会保留已设的 Webhook）。
+- 用法示例：`fusionbox system notify webhook set "https://open.feishu.cn/open-apis/bot/v2/hook/xxxx" feishu`
+  → `fusionbox system notify webhook test` → 到 `system notify` 菜单重装资源告警（或重跑 traffic-guard / health-check 的安装）。
+- 语言包 3397 → 3409 键（+12）。
+
 ## v1.53.0
 
 - **新增 `fusionbox metrics`**：Prometheus 文本格式的指标输出（版本、CPU 核数、1 分钟负载、内存总量/可用、

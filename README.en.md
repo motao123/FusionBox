@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.53.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.54.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -192,14 +192,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.53.0**
+> Current version **v1.54.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **New `fusionbox metrics`**: Prometheus text metrics (version / CPU / load / memory / root disk / dependencies); `--textfile <path>` writes atomically with mode 0644 for the node_exporter textfile collector, plugging straight into the Prometheus / Grafana / Beszel ecosystem
-- **New `fusionbox mcp`**: read-only MCP stdio server (`initialize` / `tools/list` / `tools/call`) exposing 4 read-only tools to AI agents - `fusionbox_doctor`, `fusionbox_status`, `fusionbox_search`, `fusionbox_market_catalog`
-- **New `fusionbox cluster health [--json]`**: runs `doctor --json` on every registered node and aggregates ok/warn/fail/unreachable plus overall (exit code 0 for ok/warn, 1 for fail/unreachable); language packs 3390 -> 3397 keys (+7)
+- **Generic Webhook notifications**: `fusionbox system notify webhook` supports `show` / `set` / `off` / `test`; `notify.conf` gains `WEBHOOK_URL` / `WEBHOOK_FORMAT` with formats `feishu`, `dingtalk`, `wecom`, `ntfy`, `generic` and `auto` host detection; the URL is passed to curl only via stdin (never argv) and `show` masks it to the host only
+- **All three cron scripts wired in**: `notify-check` (resources), `traffic-guard` (traffic) and `health-check` (doctor) now work with Webhook only when no Telegram credentials exist; whichever is configured is used, with unchanged retry/cooldown semantics
+- Language packs 3397 -> 3409 keys (+12); saving Telegram settings in the menu preserves existing Webhook settings
 
 ---
 
