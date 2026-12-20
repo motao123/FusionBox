@@ -6,6 +6,18 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.63.0
+
+- **新增 `fusionbox network ddns` Cloudflare 动态 DNS**：`set <记录> <zone_id> [--type A|AAAA] [--proxied|--no-proxied]`
+  （令牌经 `--token-stdin` 或 `CF_API_TOKEN` 提供，0600 配置，`show` 仅显示掩码）；`run [--ip 地址] [--json]`
+  检测公网 IP 并仅更新已存在的 A/AAAA 记录（相同则 unchanged 不发 PUT，响应确认新地址，失败信息不泄露令牌）；
+  令牌只经 `curl --config -` stdin 的 Authorization 头传递，不出现在进程参数；`install` / `status` / `uninstall`
+  管理每 5 分钟 cron（flock 防重入 + 日志轮转），`off` 停用并清理配置/cron/状态。
+- **`fusionbox system audit --history [N] [--json]`**：按时间倒序列出已保存审计报告（默认 10 条，含
+  `saved_at` / `overall` / ok-warn-fail 统计 / 路径）；与 `--save` 互斥，`N` 越界退出码 2，无历史时明确提示。
+- 公开文档站同步 DDNS 与审计历史；README 双语与 `docs/release-notes.md` 1.63.0 更新；
+  语言包 3445 → 3452 键（+7）。
+
 ## v1.62.0
 
 - **新增 `fusionbox proxy sub server install|status|uninstall|url` 本地订阅 HTTP 服务**：令牌保护的只读服务，默认监听

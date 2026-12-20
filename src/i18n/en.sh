@@ -3478,7 +3478,7 @@ MSG_PROXY_0211="Invalid argument: %s"
 MSG_PROXY_0212="No proxy configurations to export"
 MSG_PROXY_0213="Write failed: %s"
 MSG_PROXY_0214="Exported %s node link(s) to %s"
-MSG_SYS_2242="  fusionbox system audit          Read-only security baseline audit (--json / --save history)"
+MSG_SYS_2242="  fusionbox system audit          Read-only security baseline audit (--json / --save / --history)"
 MSG_SYS_2243="Security baseline audit"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
@@ -3507,3 +3507,12 @@ MSG_PROXY_0217="  install    Generate/keep the access token and install fusionbo
 MSG_PROXY_0218="  status     Show install/run state; uninstall removes the unit and token; url prints the local subscription URL"
 MSG_PROXY_0219="Note: subscription paths are /sub/<token> (base64) and /sub/<token>/links (plain); token file is 0600; expose only via firewall or an HTTPS reverse proxy."
 MSG_PROXY_0220="  fusionbox proxy sub server install|status|uninstall|url  Local subscription HTTP service (token auth, systemd)"
+
+# ---- v1.63.0 Cloudflare DDNS + audit history ----
+MSG_NET_0288="  fusionbox network ddns <set|show|off|run|install|uninstall|status>  Cloudflare DDNS updater (token via stdin)"
+MSG_NET_0289="Usage: fusionbox network ddns <set|show|off|run|install|uninstall|status> [args]"
+MSG_NET_0290="  set <record> <zone_id> [--type A|AAAA] [--proxied|--no-proxied] [--token-stdin]   Save Cloudflare config (0600); show masks; off cleans up"
+MSG_NET_0291="  run [--ip ADDRESS] [--json]      Detect public IP and update an existing Cloudflare A/AAAA record"
+MSG_NET_0292="  install|status|uninstall       Install / show / remove the 5-minute cron (/usr/local/bin/fusionbox-ddns-run)"
+MSG_NET_0293="Note: provide the token with --token-stdin or CF_API_TOKEN; it is sent to curl via stdin config (Authorization header), never in argv; --ip overrides detection."
+MSG_NET_0294="Cloudflare DDNS"

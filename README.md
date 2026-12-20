@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.62.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.63.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.62.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.63.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -198,15 +198,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.62.0**
+> 当前版本 **v1.63.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `proxy sub server install|status|uninstall|url` 本地订阅 HTTP 服务**：令牌保护的只读服务（默认 `127.0.0.1:18080`，可 `--bind` / `--port`），`/sub/<令牌>` 输出 base64 订阅、`/sub/<令牌>/links` 输出明文链接；令牌文件 0600、访问日志脱敏、systemd 单元 `fusionbox-sub.service`；默认只监听本机，对外请经防火墙或 HTTPS 反向代理
-- **`system audit --save` 审计历史导出**：每次保存时间戳 JSON 报告到 `/var/lib/fusionbox/audit/`（目录 0700 / 文件 0600，保留最新 30 份），`--json` 返回 `saved_to`，文本输出 `saved:` 路径
-- **发行包新增 CycloneDX 1.4 SBOM**：GitHub 与 CNB 发布流水线均生成 `FusionBox-vX.Y.Z.sbom.json`（逐文件 SHA-256 与大小、可复现），并列入 `SHA256SUMS` 与 Release 资产
-- 公开文档站同步订阅服务与审计导出；README 双语、`release-notes.md` 1.62.0；语言包 3439 → 3445 键（+6）
+- **新增 `fusionbox network ddns`（Cloudflare DDNS）**：`set` 保存 0600 配置（`--type A|AAAA`、`--proxied|--no-proxied`，令牌经 `--token-stdin` 或 `CF_API_TOKEN`），`show` 脱敏显示，`run`（`--ip` / `--json`）检测公网 IP 并仅更新已存在 A/AAAA 记录，`install`/`status`/`uninstall` 管理每 5 分钟 cron（flock + 日志轮转），`off` 停用清理；令牌只经 curl 的 `--config -` stdin Authorization 头传递，不出现在进程参数
+- **`system audit --history [N] [--json]`**：按时间倒序列出已保存的审计历史（默认 10 条，含时间/overall/ok-warn-fail 统计/路径）；与 `--save` 互斥、参数越界 rc=2
+- 公开文档站同步 DDNS 与审计历史；README 双语、`release-notes.md` 1.63.0；语言包 3445 → 3452 键（+7）
 
 ---
 
@@ -250,6 +249,7 @@ fusionbox panels docker stats [NAME] [--json]  # 容器资源快照（--json 为
 fusionbox panels docker update-check [--json]  # 镜像 digest 对比远程仓库，检测可更新
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone 云备份目标（status/push/pull/list）
 fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备份已注册项目并上传（--hour / --keep）
+fusionbox network ddns run --json  # Cloudflare DDNS 更新（set/show/install/status/off）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新
 fusionbox report --html <FILE>     # 生成自包含 HTML 体检报告（- 输出到 stdout）
 ```
@@ -320,7 +320,7 @@ fusionbox system clean           # 系统清理
 fusionbox system tools           # 系统工具子菜单
 fusionbox system reinstall       # 系统一键重装（仅 TTY，YES 门禁，不可回滚）
 fusionbox system health-check    # 定时健康巡检（install/uninstall/status/run）
-fusionbox system audit            # 安全基线只读审计（--json 机读；--save 保存历史）
+fusionbox system audit            # 安全基线只读审计（--json；--save/--history 审计历史）
 fusionbox system alerts           # 证书到期与磁盘趋势提醒（--json 机读）
 fusionbox system sshkey          # SSH 密钥管理
 fusionbox system firewall        # 防火墙管理
