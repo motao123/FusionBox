@@ -6,6 +6,19 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.58.0
+
+- **`install.sh` 支持 `--version` 指定版本安装 / 回滚**：
+  `bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.58.0`
+  （也接受不带 v 的 `1.58.0`）。仅使用该 tag 的 `SHA256SUMS` 按资产名校验；钉定版本的下载失败只会在镜像上
+  重试同一 tag，不会回退到 main 分支快照或本地已有代码；解包后还会校验包内 `version.txt` 与目标版本一致。
+  `--help` 输出用法，非法参数 / 版本号退出码 2。
+- **新增 Docker 试用镜像**：仓库新增 `Dockerfile`、`.dockerignore` 与 `.github/workflows/docker.yml`
+  （tag 推送构建并发布 `ghcr.io/motao123/fusionbox:<tag>` 与 `latest`；`workflow_dispatch` 推送 `edge`）。
+  容器内可直接 `docker run --rm fusionbox doctor` / `status --json` / `report --html -`，适合只读体检与演示。
+- 公开文档站 `docs/guide.html` 同步版本钉定与 Docker 试用法；README 双语 30 秒上手与最近更新更新；
+  语言包 3413 → 3417 键（+4）。
+
 ## v1.57.0
 
 - **新增 `fusionbox report --html <FILE>`**：只读生成自包含单页 HTML 体检报告（深浅色自适应），数据来自

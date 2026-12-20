@@ -3465,3 +3465,9 @@ MSG_MAIN_0127="  %sreport%s           生成自包含 HTML 体检报告（--html
 MSG_REPORT_0001="用法: fusionbox report --html <文件|->"
 MSG_REPORT_0002="参数错误: %s"
 MSG_REPORT_0003="需要 python3 才能生成 HTML 报告"
+
+# ---- v1.58.0 install.sh --version ----
+MSG_INST_0036="将安装指定版本 %s（SHA256 校验后安装）"
+MSG_INST_0037="用法: install.sh [--version vX.Y.Z]"
+MSG_INST_0038="版本号无效: %s（示例: v1.57.0）"
+MSG_INST_0039="版本校验失败：期望 %s，实际 %s"

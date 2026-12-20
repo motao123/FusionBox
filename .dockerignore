@@ -1,0 +1,13 @@
+.git
+.github
+.gitignore
+.gitattributes
+.dockerignore
+.scratch
+.workbuddy
+tests
+node_modules
+telemetry-worker
+docs
+*.pyc
+__pycache__

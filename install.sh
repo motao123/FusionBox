@@ -78,6 +78,10 @@ _IL_ZH[MSG_INST_0018]="main 分支快照下载失败"
 _IL_ZH[MSG_INST_0019]="Release 资产下载或 SHA256 校验失败；为避免降级安装未校验内容，安装已停止"
 _IL_ZH[MSG_INST_0034]="正在打开主菜单；退出后可随时用 fusionbox 再次进入"
 _IL_ZH[MSG_INST_0035]="GitHub 无法访问，改用镜像下载（Release 资产与 GitHub 逐字节一致，SHA256 校验通过后才会安装）"
+_IL_ZH[MSG_INST_0036]="将安装指定版本 %s（SHA256 校验后安装）"
+_IL_ZH[MSG_INST_0037]="用法: install.sh [--version vX.Y.Z]"
+_IL_ZH[MSG_INST_0038]="版本号无效: %s（示例: v1.57.0）"
+_IL_ZH[MSG_INST_0039]="版本校验失败：期望 %s，实际 %s"
 _IL_EN[MSG_INST_0001]="Please run as root"
 _IL_EN[MSG_INST_0002]="Unsupported architecture: %s"
 _IL_EN[MSG_INST_0003]="  %sFusionBox installer %s%s"
@@ -96,7 +100,31 @@ _IL_EN[MSG_INST_0018]="Failed to download the main branch snapshot"
 _IL_EN[MSG_INST_0019]="Release asset download or SHA256 verification failed; installation stopped to avoid installing unverified content"
 _IL_EN[MSG_INST_0034]="Opening the main menu; run fusionbox again any time after you exit"
 _IL_EN[MSG_INST_0035]="GitHub unreachable; switching to the mirror download (release assets are byte-identical to GitHub and SHA256-verified before install)"
+_IL_EN[MSG_INST_0036]="Installing requested version %s (checksum-verified release package)..."
+_IL_EN[MSG_INST_0037]="Usage: install.sh [--version vX.Y.Z]"
+_IL_EN[MSG_INST_0038]="Invalid version: %s (example: v1.57.0)"
+_IL_EN[MSG_INST_0039]="Version verification failed: expected %s, got %s"
 
+TARGET_TAG=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --version)
+      shift || true
+      [[ -n "${1:-}" ]] || { msg_err "$(L MSG_INST_0038 "--version")"; msg "$(L MSG_INST_0037)"; exit 2; }
+      TARGET_TAG="$1" ;;
+    --version=*)
+      TARGET_TAG="${1#--version=}" ;;
+    -h|--help|help)
+      msg "$(L MSG_INST_0037)"; exit 0 ;;
+    *)
+      msg_err "$(L MSG_INST_0038 "$1")"; msg "$(L MSG_INST_0037)"; exit 2 ;;
+  esac
+  shift
+done
+if [[ -n "$TARGET_TAG" ]]; then
+  [[ "$TARGET_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || { msg_err "$(L MSG_INST_0038 "$TARGET_TAG")"; msg "$(L MSG_INST_0037)"; exit 2; }
+  [[ "$TARGET_TAG" == v* ]] || TARGET_TAG="v$TARGET_TAG"
+fi
 [[ $EUID -ne 0 ]] && msg_err "$(L MSG_INST_0001)" && exit 1
 
 ARCH=$(uname -m)
@@ -223,19 +251,22 @@ _download_release() {
   local metadata="$TMPDIR/latest-release.json"
   local tag asset checksum_url
 
-  if ! curl -fsSL --connect-timeout 10 --retry 2 \
-      -H 'Accept: application/vnd.github+json' \
-      -H 'X-GitHub-Api-Version: 2022-11-28' \
-      "$FUSION_API/releases/latest" -o "$metadata"; then
-    return 2
+  if [[ -n "$TARGET_TAG" ]]; then
+    tag="$TARGET_TAG"
+    msg_info "$(L MSG_INST_0036 "$tag")"
+  else
+    if ! curl -fsSL --connect-timeout 10 --retry 2 \
+        -H 'Accept: application/vnd.github+json' \
+        -H 'X-GitHub-Api-Version: 2022-11-28' \
+        "$FUSION_API/releases/latest" -o "$metadata"; then
+      return 2
+    fi
+    tag="$(_json_string tag_name "$metadata")"
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 2
+    msg_info "$(L MSG_INST_0010 "$tag")"
   fi
-
-  tag="$(_json_string tag_name "$metadata")"
-  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 2
   asset="FusionBox-$tag.tar.gz"
   checksum_url="$FUSION_REPO/releases/download/$tag/SHA256SUMS"
-
-  msg_info "$(L MSG_INST_0010 "$tag")"
   curl -fsSL --connect-timeout 10 --retry 2 \
     "$FUSION_REPO/releases/download/$tag/$asset" -o "$TMPDIR/fusionbox.tar.gz" || return 1
   curl -fsSL --connect-timeout 10 --retry 2 \
@@ -262,7 +293,10 @@ _mirror_latest_tag() {
 _download_mirror() {
   local tag asset
   msg_info "$(L MSG_INST_0035)"
-  tag="$(_mirror_latest_tag)" || return 1
+  tag="${TARGET_TAG:-}"
+  if [[ -z "$tag" ]]; then
+    tag="$(_mirror_latest_tag)" || return 1
+  fi
   asset="FusionBox-$tag.tar.gz"
   curl -fsSL --connect-timeout 10 --retry 2 \
     "$FUSION_MIRROR/-/releases/download/$tag/$asset" -o "$TMPDIR/fusionbox.tar.gz" || return 1
@@ -308,7 +342,7 @@ if [[ $_net_ok == 0 ]]; then
   # 本地树优先（与镜像后备引入前的行为一致）：脚本所在目录带完整安装树时
   # 直接本地安装——镜像引导（README 四行）已对 tarball 做过 SHA256 校验，
   # 不应再二次下载；仅当本地无树时才走镜像下载路径。
-  if [[ -f "$SCRIPT_DIR/fusion.sh" ]]; then
+  if [[ -z "$TARGET_TAG" && -f "$SCRIPT_DIR/fusion.sh" ]]; then
     _do_local_install
   fi
   if [[ $_net_mirror_ok == 0 ]]; then
@@ -366,7 +400,10 @@ if [[ $_net_ok == 1 ]]; then
     :
   else
     download_status=$?
-    if [[ $download_status -eq 2 ]]; then
+    if [[ -n "$TARGET_TAG" ]]; then
+      # 钉定版本：只能按该 tag 从镜像再试一次，绝不回退到 main 或本地任意版本
+      _download_mirror || { msg_err "$(L MSG_INST_0019)"; exit 1; }
+    elif [[ $download_status -eq 2 ]]; then
       _download_main_fallback || _download_mirror || { [[ -f "$SCRIPT_DIR/fusion.sh" ]] && _do_local_install; msg_err "$(L MSG_INST_0018)"; exit 1; }
     else
       # Release 下载或校验失败：镜像资产与 GitHub 同源，值得一试再放弃
@@ -384,6 +421,13 @@ _validate_archive "$TMPDIR/fusionbox.tar.gz" "$DOWNLOAD_ROOT" || {
 }
 tar xzf "$TMPDIR/fusionbox.tar.gz" -C "$TMPDIR"
 _il_load_from "$TMPDIR/$DOWNLOAD_ROOT/src/i18n" || true
+if [[ -n "$TARGET_TAG" ]]; then
+  _got_version="$(tr -d '[:space:]' < "$TMPDIR/$DOWNLOAD_ROOT/version.txt" 2>/dev/null || true)"
+  if [[ "$_got_version" != "${TARGET_TAG#v}" ]]; then
+    msg_err "$(L MSG_INST_0039 "${TARGET_TAG#v}" "${_got_version:-unknown}")"
+    exit 1
+  fi
+fi
 [[ -f "$TMPDIR/$DOWNLOAD_ROOT/fusion.sh" && -f "$TMPDIR/$DOWNLOAD_ROOT/src/lib/deploy.sh" ]] || {
   msg_err "$(L MSG_INST_0021)"
   exit 1
