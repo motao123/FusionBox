@@ -55,7 +55,7 @@ if [[ -f "$FUSION_SRC/lib/i18n.sh" ]]; then
 fi
 
 case "${1:-}" in
-  help|h|version|v|doctor|doc|dr|search|find|completion|complete) ;;
+  help|h|version|v|doctor|doc|dr|search|find|completion|complete|metrics|prometheus|mcp) ;;
   privacy)
     [[ "${2:-status}" == status || $EUID -eq 0 ]] || { echo "$(L MSG_MAIN_0001)"; exit 1; } ;;
   lang|language)
@@ -162,6 +162,14 @@ route() {
     # 输出 bash 补全脚本（eval "$(fusionbox completion bash)"）
     completion|complete)
       completion_command "$@"
+      ;;
+    # Prometheus 文本指标（--textfile 原子写入，供 node_exporter 采集）
+    metrics|prometheus)
+      metrics_command "$@"
+      ;;
+    # 只读 MCP stdio 服务器（doctor / status / search / market catalog）
+    mcp)
+      mcp_command "$@"
       ;;
     version|v)
       msg "$FUSION_CODENAME v$FUSION_VER"
@@ -362,6 +370,108 @@ status_json() {
   out+=',"warp":{"installed":'"$warp_installed"',"status":'"$warp_status"'}}'
   out+='}'
   printf '%s\n' "$out"
+}
+
+# ---- Prometheus 指标（`fusionbox metrics [--textfile PATH]`）----
+# 只读；输出 Prometheus exposition 文本。--textfile 写文件（0644 原子替换），
+# 供 node_exporter 的 textfile collector 采集（如 */1 分钟 cron 调用）。
+metrics_render() {
+  local cores load1 mem_total mem_avail
+  local disk_size disk_used disk_free
+  cores="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || true)"
+  load1="$(awk '{print $1}' /proc/loadavg 2>/dev/null || true)"
+  mem_total="$(awk '/^MemTotal:/ {printf "%.0f", $2*1024}' /proc/meminfo 2>/dev/null || true)"
+  mem_avail="$(awk '/^MemAvailable:/ {printf "%.0f", $2*1024}' /proc/meminfo 2>/dev/null || true)"
+  disk_size=""; disk_used=""; disk_free=""
+  read -r disk_size disk_used disk_free <<< "$(df -PB1 / 2>/dev/null | awk 'NR==2 {print $2, $3, $4}')"
+  local dep_py=0 dep_docker=0 dep_compose=0 dep_curl=0
+  command -v python3 &>/dev/null && dep_py=1
+  command -v docker &>/dev/null && dep_docker=1
+  _docker_compose_v2_present && dep_compose=1
+  command -v curl &>/dev/null && dep_curl=1
+  [[ "$cores" =~ ^[0-9]+$ ]] || cores=0
+  [[ "$load1" =~ ^[0-9]+([.][0-9]+)?$ ]] || load1=0
+  [[ "$mem_total" =~ ^[0-9]+$ ]] || mem_total=0
+  [[ "$mem_avail" =~ ^[0-9]+$ ]] || mem_avail=0
+  [[ "$disk_size" =~ ^[0-9]+$ ]] || disk_size=0
+  [[ "$disk_used" =~ ^[0-9]+$ ]] || disk_used=0
+  [[ "$disk_free" =~ ^[0-9]+$ ]] || disk_free=0
+  cat <<EOF
+# HELP fusionbox_info FusionBox build information
+# TYPE fusionbox_info gauge
+fusionbox_info{version="$FUSION_VER"} 1
+# HELP fusionbox_cpu_cores Number of online CPU cores
+# TYPE fusionbox_cpu_cores gauge
+fusionbox_cpu_cores $cores
+# HELP fusionbox_load1 1-minute load average
+# TYPE fusionbox_load1 gauge
+fusionbox_load1 $load1
+# HELP fusionbox_memory_total_bytes Total memory in bytes
+# TYPE fusionbox_memory_total_bytes gauge
+fusionbox_memory_total_bytes $mem_total
+# HELP fusionbox_memory_available_bytes Available memory in bytes
+# TYPE fusionbox_memory_available_bytes gauge
+fusionbox_memory_available_bytes $mem_avail
+# HELP fusionbox_disk_root_size_bytes Root filesystem size in bytes
+# TYPE fusionbox_disk_root_size_bytes gauge
+fusionbox_disk_root_size_bytes $disk_size
+# HELP fusionbox_disk_root_used_bytes Root filesystem used bytes
+# TYPE fusionbox_disk_root_used_bytes gauge
+fusionbox_disk_root_used_bytes $disk_used
+# HELP fusionbox_disk_root_available_bytes Root filesystem available bytes
+# TYPE fusionbox_disk_root_available_bytes gauge
+fusionbox_disk_root_available_bytes $disk_free
+# HELP fusionbox_dependency_installed Dependency availability (1=present, 0=missing)
+# TYPE fusionbox_dependency_installed gauge
+fusionbox_dependency_installed{dependency="python3"} $dep_py
+fusionbox_dependency_installed{dependency="docker"} $dep_docker
+fusionbox_dependency_installed{dependency="docker_compose_v2"} $dep_compose
+fusionbox_dependency_installed{dependency="curl"} $dep_curl
+EOF
+}
+
+metrics_command() {
+  local textfile="" have=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --textfile)
+        shift || true
+        [[ -n "${1:-}" ]] || { msg_err "$(L MSG_METRICS_0002 "--textfile")"; return 2; }
+        textfile="$1"; have=1 ;;
+      --textfile=*)
+        textfile="${1#--textfile=}"
+        [[ -n "$textfile" ]] || { msg_err "$(L MSG_METRICS_0002 "--textfile")"; return 2; }
+        have=1 ;;
+      -h|--help|help) msg "$(L MSG_METRICS_0001)"; return 0 ;;
+      *) msg_err "$(L MSG_METRICS_0002 "$1")"; return 2 ;;
+    esac
+    shift
+  done
+  if [[ "$have" == "0" ]]; then
+    metrics_render
+    return 0
+  fi
+  local dir tmp
+  dir="$(dirname -- "$textfile")"
+  mkdir -p -- "$dir" 2>/dev/null || { msg_err "$(L MSG_METRICS_0003 "$textfile")"; return 1; }
+  tmp="$(mktemp "${textfile}.XXXXXX" 2>/dev/null)" || { msg_err "$(L MSG_METRICS_0003 "$textfile")"; return 1; }
+  if ! metrics_render > "$tmp" 2>/dev/null; then
+    rm -f -- "$tmp"; msg_err "$(L MSG_METRICS_0003 "$textfile")"; return 1
+  fi
+  chmod 644 -- "$tmp" 2>/dev/null || true
+  mv -f -- "$tmp" "$textfile" 2>/dev/null || { rm -f -- "$tmp"; msg_err "$(L MSG_METRICS_0003 "$textfile")"; return 1; }
+  return 0
+}
+
+# ---- 只读 MCP stdio 服务器（`fusionbox mcp`）----
+mcp_command() {
+  local arg="${1:-}"
+  case "$arg" in
+    -h|--help|help) msg "$(L MSG_MCP_0001)"; return 0 ;;
+    "") ;;
+    *) msg_err "$(L MSG_METRICS_0002 "$arg")"; return 2 ;;
+  esac
+  exec python3 -B "$FUSION_SRC/lib/mcp_server.py"
 }
 
 # ---- Doctor: read-only environment self-check ----
@@ -1043,6 +1153,8 @@ show_help() {
   msg "$(L MSG_MAIN_0120 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0121 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0122 "${F_GREEN}" "${F_RESET}")"
+  msg "$(L MSG_MAIN_0125 "${F_GREEN}" "${F_RESET}")"
+  msg "$(L MSG_MAIN_0126 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0063 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0064 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_MAIN_0065 "${F_GREEN}" "${F_RESET}")"

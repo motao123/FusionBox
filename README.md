@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.52.1-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.53.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -191,14 +191,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.52.1**
+> 当前版本 **v1.53.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **仓库不再包含 `tests/`**：测试资产只留本地与验证服务器（`.gitignore` 排除 + `.gitattributes` 的 `export-ignore` 双保险）；CI 的 `syntax` 回到纯静态门禁（不再跑 `tests/run_checks.sh`），发布包本来就不含测试
-- 上一版的功能（`compose-backup dbdump/dbrestore` 数据库逻辑备份）不受影响；本次无功能变化
-- 语言包键数不变（3390）；README / 发布说明同步该口径
+- **新增 `fusionbox metrics`**：Prometheus 文本指标（版本 / CPU / 负载 / 内存 / 根分区 / 依赖）；`--textfile <路径>` 原子写入 0644，供 node_exporter textfile collector 采集，直接接进 Prometheus / Grafana / Beszel 生态
+- **新增 `fusionbox mcp`**：只读 MCP stdio 服务器（`initialize` / `tools/list` / `tools/call`），向 AI Agent 暴露 4 个只读工具——`fusionbox_doctor`、`fusionbox_status`、`fusionbox_search`、`fusionbox_market_catalog`
+- **新增 `fusionbox cluster health [--json]`**：遍历集群节点逐台跑 `doctor --json`，汇总 ok/warn/fail/unreachable 与 overall（退出码 0 ok/warn、1 fail/不可达）；语言包 3390 → 3397 键（+7）
 
 ---
 
@@ -234,6 +234,9 @@ fusionbox completion bash          # 输出 bash 补全脚本
 fusionbox status --json             # 机器可读状态快照（非 root 可用）
 fusionbox market managed catalog --json  # 机器可读受管目录
 fusionbox market official installed # 官方脚本应用安装登记
+fusionbox metrics                  # Prometheus 文本指标（--textfile 写文件）
+fusionbox mcp                      # 只读 MCP stdio 服务器（供 AI Agent）
+fusionbox cluster health --json    # 多机健康巡检汇总
 ```
 
 </details>

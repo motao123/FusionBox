@@ -3436,3 +3436,12 @@ MSG_SYS_2229="安装定时健康巡检失败"
 MSG_PANEL_0689="  %sdbdump%s   <项目名> <归档路径>        数据库逻辑转储（postgres/mysql/mariadb，需 --confirm-online-dump）"
 MSG_PANEL_0690="  %sdbrestore%s <项目名> <归档路径>       从逻辑转储恢复（需 --confirm-db-restore）"
 MSG_PANEL_0691="  说明: dbdump 使用数据库原生在线转储（PostgreSQL 快照 / MySQL single-transaction），不停止写入；dbrestore 会覆盖同名对象，要求数据库服务运行中。"
+
+# ---- v1.53.0 metrics / mcp / cluster health ----
+MSG_MAIN_0125="  %smetrics%s          Prometheus 文本指标（--textfile 写文件，供 node_exporter 采集）"
+MSG_MAIN_0126="  %smcp%s              只读 MCP stdio 服务器（供 AI Agent 调用 doctor/status/search）"
+MSG_METRICS_0001="用法: fusionbox metrics [--textfile <路径>]"
+MSG_METRICS_0002="参数错误: %s"
+MSG_METRICS_0003="写入指标文件失败: %s"
+MSG_MCP_0001="用法: fusionbox mcp（stdio MCP 只读服务器：doctor / status / search / market catalog）"
+MSG_CL_0538="  fusionbox cluster health    多机健康巡检汇总 (--json)"
