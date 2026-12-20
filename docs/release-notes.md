@@ -6,6 +6,18 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.60.0
+
+- **新增 `fusionbox panels cloud-backup` 云备份目标（rclone）**：`status` 查看 rclone 可用性与已配置 remote 名称；
+  `push <本地文件> <remote:路径>` 上传备份（临时对象 → 校验大小 → 改名，失败自动清理）；`pull <remote:路径> <本地文件>`
+  下载（临时文件 → 校验大小 → 原子替换，0600）；`list <remote:路径>` 列远端目录；均支持 `--json`。
+  `panels compose-backup backup` / `dbdump` 支持 `--remote <remote:目录>`，完成后自动上传并校验大小（失败保留本地归档）。
+- **新增 `fusionbox panels docker update-check [容器...] [--json]`**：对运行中容器（或指定容器）用本地 `RepoDigests`
+  对比 `docker buildx imagetools` 获取的远端摘要，输出 `current` / `outdated` / `pinned` / `uncheckable` 与汇总；
+  无 buildx 或注册表不可达时降级为 `uncheckable`，只读不改动镜像或容器。
+- 公开文档站 `docs/guide.html` 同步云备份与更新检查；README 双语与 `docs/release-notes.md` 1.60.0 更新；
+  语言包 3424 → 3434 键（+10）。
+
 ## v1.59.0
 
 - **新增 `fusionbox proxy sub` 订阅导出**：根据已配置的代理节点生成分享链接——默认输出 base64 订阅文本，

@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 
+import remote_backup as rb
 from backup_jobs import atomic
 
 BASE = Path('/var/lib/fusionbox/compose-projects')
@@ -311,7 +312,17 @@ def _db_restore_apply(kind, item, payload, container):
     docker_input(payload, 'exec', '-i', container, 'sh', '-c', cmd)
 
 
-def operate_db(project, action, filename, accepted):
+def _remote_upload(local_path, remote_dir):
+    target = rb.remote_in_dir(remote_dir, local_path)
+    try:
+        info = rb.push_file(local_path, target)
+    except rb.RemoteBackupError as error:
+        raise ValueError('Remote upload failed (local archive kept at %s): %s' % (
+            Path(local_path).absolute(), error)) from None
+    print('Remote copy verified:', info['remote'], '(%d bytes)' % info['size'])
+
+
+def operate_db(project, action, filename, accepted, remote=None):
     if not accepted:
         raise ValueError('Explicit online-dump or database-restore confirmation required')
     with lock(project) as registry:
@@ -320,6 +331,8 @@ def operate_db(project, action, filename, accepted):
         if action == 'dbdump':
             db_package(filename, record, services, db_dump(project, services))
             print('Database dump completed; services kept running')
+            if remote is not None:
+                _remote_upload(filename, remote)
             return
         with tempfile.TemporaryDirectory(prefix='.db-restore-', dir=BASE) as stage:
             source = Path(stage) / 'input.tar.gz'
@@ -488,7 +501,7 @@ def apply(source, paths):
                 os.chmod(path, member.mode & 0o777)
 
 
-def operate(project, action, filename, accepted):
+def operate(project, action, filename, accepted, remote=None):
     if not accepted:
         raise ValueError('Explicit downtime and stopped external writers confirmation required')
     with lock(project) as registry:
@@ -523,6 +536,8 @@ def operate(project, action, filename, accepted):
                         raise RuntimeError('Restore failed; original data rolled back; safety archive retained: ' + str(safety)) from None
                     recovery['restart_safe'] = True
         print(action.capitalize() + ' completed; original running state restored')
+        if action == 'backup' and remote is not None:
+            _remote_upload(filename, remote)
 
 
 HELP_TEXT = """受管 Compose 备份 / 恢复
@@ -535,6 +550,8 @@ HELP_TEXT = """受管 Compose 备份 / 恢复
   restore  <项目名> <归档路径>        恢复（需 --confirm-stop-writers）
   dbdump   <项目名> <归档路径>        数据库逻辑转储（postgres/mysql/mariadb，需 --confirm-online-dump）
   dbrestore <项目名> <归档路径>       从逻辑转储恢复（需 --confirm-db-restore）
+  选项: --remote <remote:目录>       backup/dbdump 完成后上传到 rclone remote 目录并校验大小；
+                                     上传失败时本地归档保留并返回非零（远端用 cloud-backup 管理）
 
 说明: 私有元数据可能包含密钥，错误输出不会打印 Docker 原始内容。
       dbdump 使用数据库原生在线转储（PostgreSQL 快照 / MySQL single-transaction），不停止写入；
@@ -564,16 +581,28 @@ def main(argv=None):
     parser.add_argument('--confirm-stop-writers', action='store_true')
     parser.add_argument('--confirm-online-dump', action='store_true')
     parser.add_argument('--confirm-db-restore', action='store_true')
+    parser.add_argument('--remote', metavar='remote:path', help='Upload backup/dbdump archive to an rclone remote directory')
     args = parser.parse_args(argv)
+    if args.remote is not None:
+        if args.action not in ('backup', 'dbdump'):
+            print('参数有误: --remote 仅支持 backup / dbdump', file=sys.stderr)
+            print(HELP_TEXT, file=sys.stderr)
+            raise SystemExit(2)
+        try:
+            rb.validate_remote(args.remote, directory=True)
+        except ValueError as error:
+            print('参数有误: --remote %s' % error, file=sys.stderr)
+            print(HELP_TEXT, file=sys.stderr)
+            raise SystemExit(2)
     docker_preflight()
     if args.action == 'register':
         register(args.project, args.path, args.confirm_owned_import)
     elif args.action == 'dbdump':
-        operate_db(args.project, args.action, args.path, args.confirm_online_dump)
+        operate_db(args.project, args.action, args.path, args.confirm_online_dump, remote=args.remote)
     elif args.action == 'dbrestore':
         operate_db(args.project, args.action, args.path, args.confirm_db_restore)
     else:
-        operate(args.project, args.action, args.path, args.confirm_stop_writers)
+        operate(args.project, args.action, args.path, args.confirm_stop_writers, remote=args.remote)
 
 
 if __name__ == '__main__':

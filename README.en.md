@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.59.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.60.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.59.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.60.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -195,14 +195,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.59.0**
+> Current version **v1.60.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`proxy sub` subscription export added**: generate share links from configured nodes - default output is a base64 subscription; `--links` prints plain links; `-o <file>` writes a 0600 file; supports VLESS / VMess / Trojan / Hysteria2 / TUIC / Shadowsocks; invalid arguments exit 2
-- **`system audit` read-only security baseline added**: checks SSH root login and password auth, firewall, fail2ban, kernel ASLR and TCP SYN cookies, and `/etc/shadow` + `/etc/passwd` permissions (8 checks), printing OK/WARN/FAIL per item plus a summary; `--json` for machines, exit 1 when any FAIL, changes nothing
-- The public docs page `docs/guide.html` documents the security audit and subscription export; bilingual README and `release-notes.md` 1.59.0 updated; language packs 3417 -> 3424 keys (+7)
+- **`panels cloud-backup` (rclone cloud backup targets) added**: `status` shows rclone and remote names; `push` uploads an archive (temp name -> verify size -> rename, cleanup on failure); `pull` downloads, verifies size and atomically replaces (0600); `list` lists a remote directory; all support `--json`; `compose-backup backup/dbdump --remote <remote:dir>` uploads and verifies size after completion (keeps the local archive and exits non-zero if upload fails)
+- **`panels docker update-check` added**: for running containers (or chosen containers) compares local `RepoDigests` with the registry digest from `docker buildx imagetools`, reporting `current` / `outdated` / `pinned` / `uncheckable` plus a summary, with `--json`; degrades to uncheckable without buildx or network and never changes images or containers
+- The public docs page `docs/guide.html` documents cloud backup and update checks; bilingual README and `release-notes.md` 1.60.0 updated; language packs 3424 -> 3434 keys (+10)
 
 ---
 
@@ -243,6 +243,8 @@ fusionbox mcp                      # Read-only MCP stdio server (for AI agents)
 fusionbox cluster health --json    # Aggregate health check across nodes
 fusionbox panels docker logs <NAME> --tail 200  # Container logs (last 200 lines)
 fusionbox panels docker stats [NAME] [--json]  # Container resource snapshot (--json = NDJSON)
+fusionbox panels docker update-check [--json]  # Compare image digests with the registry (update check)
+fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone cloud backup targets (status/push/pull/list)
 fusionbox market managed outdated [--json]  # Check managed apps for catalog updates
 fusionbox report --html <FILE>     # Render self-contained HTML health report (- for stdout)
 ```
