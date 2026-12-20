@@ -1,6 +1,7 @@
 """Small opt-in managed catalog. Never imports or executes legacy installer metadata."""
 import argparse
 import base64
+import copy
 import json
 import os
 from pathlib import Path
@@ -815,6 +816,135 @@ def manifest_reinstall(registry, record):
     print('Reinstall completed; healthy')
 
 
+def _registry_records(base=None):
+    """Read market-owned registry records only (no Docker, no catalog validation)."""
+    directory = Path(cb.BASE if base is None else base)
+    if not directory.is_dir():
+        return []
+    records = []
+    for path in sorted(directory.glob('*.json')):
+        if path.is_symlink() or not path.is_file():
+            continue
+        if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,47}\.json', path.name):
+            continue
+        try:
+            record = json.loads(path.read_text(encoding='utf-8'))
+        except Exception:
+            continue
+        if not isinstance(record, dict) or record.get('owner') != cb.OWNER:
+            continue
+        m = record.get('market')
+        if not isinstance(m, dict) or m.get('owner') != OWNER or not isinstance(m.get('app'), str):
+            continue
+        records.append(record)
+    return records
+
+
+def _strip_images(spec):
+    clone = copy.deepcopy(spec)
+    for service in clone.get('services', []):
+        service.pop('image', None)
+    return json.dumps(clone, sort_keys=True, separators=(',', ':'), ensure_ascii=True)
+
+
+def _legacy_repo_digests(installed_id):
+    try:
+        info = cb.js('image', 'inspect', installed_id)[0]
+    except Exception:
+        return None
+    values = info.get('RepoDigests') or []
+    return values if isinstance(values, list) else []
+
+
+def managed_outdated(json_output=False):
+    """Compare installed managed apps with the current catalog (read-only)."""
+    apps = catalog_apps()
+    rows = []
+    for record in _registry_records():
+        m = record['market']
+        app = m['app']
+        kind = 'declarative' if 'catalog_app' in m else 'legacy'
+        row = {'app': app, 'project': record.get('project'), 'state': m.get('state'), 'kind': kind}
+        desired = apps.get(app)
+        if desired is None:
+            row.update({'status': 'removed', 'detail': 'not in current catalog'})
+            rows.append(row)
+            continue
+        try:
+            if kind == 'declarative':
+                stored = m.get('catalog_app')
+                if not is_manifest(stored) or market_catalog.app_digest(stored) != m.get('catalog_digest'):
+                    row.update({'status': 'uncheckable', 'detail': 'stored manifest snapshot invalid'})
+                    rows.append(row)
+                    continue
+                if not is_manifest(desired):
+                    row.update({'status': 'uncheckable', 'detail': 'catalog kind changed'})
+                    rows.append(row)
+                    continue
+                installed = {s['id']: s['image'] for s in stored['services']}
+                target = {s['id']: s['image'] for s in desired['services']}
+                digest_changed = market_catalog.app_digest(desired) != m.get('catalog_digest')
+                changes = []
+                for sid in sorted(set(installed) | set(target)):
+                    if installed.get(sid) != target.get(sid):
+                        changes.append({'service': sid, 'from': installed.get(sid), 'to': target.get(sid)})
+                if not digest_changed and not changes:
+                    row['status'] = 'current'
+                else:
+                    row['status'] = 'outdated'
+                    if changes:
+                        row['changes'] = changes
+                    if desired.get('revoked'):
+                        row['revoked'] = True
+                    row['update'] = 'images' if _strip_images(stored) == _strip_images(desired) else 'reinstall'
+            else:
+                try:
+                    image = metadata(app).get('image', '')
+                except Exception:
+                    row.update({'status': 'uncheckable', 'detail': 'legacy metadata unavailable'})
+                    rows.append(row)
+                    continue
+                installed_id = m.get('image')
+                if '@sha256:' in image:
+                    want = '@' + image.rsplit('@', 1)[1]
+                    digests = _legacy_repo_digests(installed_id)
+                    if digests is None:
+                        row.update({'status': 'uncheckable', 'detail': 'image inspect unavailable'})
+                    elif any(str(item).endswith(want) for item in digests):
+                        row['status'] = 'current'
+                    else:
+                        row['status'] = 'outdated'
+                        row['changes'] = [{'service': 'app', 'from': installed_id, 'to': want}]
+                        row['update'] = 'reinstall'
+                else:
+                    row.update({'status': 'uncheckable', 'detail': 'legacy tag (no offline digest)'})
+        except Exception as exc:  # noqa: BLE001
+            row.update({'status': 'uncheckable', 'detail': str(exc)[:120]})
+        rows.append(row)
+    summary = {'total': len(rows), 'current': 0, 'outdated': 0, 'uncheckable': 0, 'removed': 0}
+    for row in rows:
+        if row.get('status') in summary:
+            summary[row['status']] += 1
+    if json_output:
+        print(json.dumps({'schema_version': 1, 'tool': 'fusionbox',
+                          'catalog': {'revision': (RUNTIME_CATALOG or {}).get('revision'),
+                                      'catalog_id': (RUNTIME_CATALOG or {}).get('catalog_id')},
+                          'summary': summary, 'apps': rows}, ensure_ascii=False, sort_keys=True))
+    else:
+        for row in rows:
+            line = '%s: %s (%s)' % (row['app'], row['status'], row['kind'])
+            if row.get('changes'):
+                line += ' changes=' + ','.join(c['service'] for c in row['changes'])
+            if row.get('update'):
+                line += ' update=' + row['update']
+            if row.get('detail'):
+                line += ' detail=' + str(row['detail'])
+            print(line)
+        print('summary: total=%d current=%d outdated=%d uncheckable=%d removed=%d' % (
+            summary['total'], summary['current'], summary['outdated'], summary['uncheckable'], summary['removed']))
+    return summary
+
+
 def operate(action, app='nginx', port=None, accepted=False, project=None, automatic=False, reuse=False,
             domain=None, listen=80, tls=None, risk_ack=None, nas_path=None, images=None):
     if action not in ('install', 'reinstall', 'status', 'update', 'uninstall', 'domain', 'tls', 'tls-refresh'):
@@ -1017,6 +1147,7 @@ HELP_TEXT = """受管应用生命周期
 
 操作:
   catalog                    查看受管目录（应用 ID、端口、资源限制）
+  outdated [--json]          离线检查已安装受管应用是否有目录更新（current/outdated/uncheckable/removed）
   status <应用>              查看本地证书校验与入口状态
   install <应用> --confirm   安装（默认 localhost）
   reinstall <应用> --confirm --reuse-data   复用保留数据重装
@@ -1058,14 +1189,14 @@ def main(argv=None):
         print(HELP_TEXT)
         return
     p = _ChineseArgumentParser(description=__doc__)
-    p.add_argument('action', choices=('catalog', 'install', 'reinstall', 'status', 'update', 'uninstall', 'domain', 'tls', 'tls-refresh'))
+    p.add_argument('action', choices=('catalog', 'install', 'reinstall', 'status', 'update', 'uninstall', 'domain', 'tls', 'tls-refresh', 'outdated'))
     p.add_argument('app', nargs='?', default='nginx')
     p.add_argument('--catalog-url', help='HTTPS JSON catalog URL; requires a content or revision pin')
     p.add_argument('--catalog-sha256', help='Expected remote catalog content SHA256')
     p.add_argument('--catalog-revision', help='Expected catalog commit/revision identifier')
     p.add_argument('--risk-ack', help='Exact acknowledgement printed for high-privilege applications')
     p.add_argument('--nas-path', help='Absolute host NAS root for catalog bind templates')
-    p.add_argument('--json', action='store_true', help='Machine-readable JSON output (catalog action only)')
+    p.add_argument('--json', action='store_true', help='Machine-readable JSON output (catalog/outdated actions only)')
     p.add_argument('--port', type=int, help='Preferred port; catalog default (nginx 8080, ntfy 8081) or retained port for reinstall')
     p.add_argument('--auto-port', action='store_true', help='Probe at most 20 localhost ports; not a reservation')
     p.add_argument('--reuse-data', action='store_true', help='Explicitly reuse owned retained data on reinstall')
@@ -1104,8 +1235,8 @@ def main(argv=None):
             p.error('TLS requires both --cert and --key, or --disable-tls')
     elif args.cert or args.key or args.disable_tls or args.no_redirect or args.tls_port != 443:
         p.error('TLS options apply only to tls action')
-    if args.json and args.action != 'catalog':
-        p.error('--json applies only to the catalog action')
+    if args.json and args.action not in ('catalog', 'outdated'):
+        p.error('--json applies only to the catalog/outdated actions')
     if args.action == 'catalog':
         if args.json:
             payload = {
@@ -1143,6 +1274,9 @@ def main(argv=None):
                 spec = metadata(app)
                 print('%s: %s; image=%s; localhost port %s; RAM limit %s / CPU 0.50 / PIDs 64; %s MiB minimum free disk (not a quota); Docker Compose v2/Python 3/Linux required' %
                       (app, spec['description'], spec['image'], spec['port'], spec['memory'], spec['bytes'] // 1024 // 1024))
+        return
+    if args.action == 'outdated':
+        managed_outdated(args.json)
         return
     if (args.auto_port or args.port is not None) and args.action not in ('install', 'reinstall'):
         p.error('Port options apply only to install/reinstall')

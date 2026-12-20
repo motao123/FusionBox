@@ -6,6 +6,22 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.56.0
+
+- **新增 `fusionbox market managed outdated [--json]`**：只读、离线检查已安装受管应用是否有目录更新——
+  - 声明式条目：逐服务比对已存快照与当前目录镜像，给出 `changes` 明细与 `update` 提示（`images` 可原地换镜像，
+    `reinstall` 表示服务集合/结构变化）；镜像/目录摘要一致则 `current`；
+  - legacy 固定摘要条目：通过容器引擎 RepoDigests 判断摘要是否匹配（`current` / `outdated`）；
+  - 纯标签 legacy、镜像已被清理或目录类型变化等无法离线判定的标 `uncheckable`；不在当前目录的标 `removed`；
+  - `--json` 输出 `schema_version` / `tool` / `catalog` / `summary` / `apps`；无注册记录时输出空清单不报错。
+- **Docker 日常命令补齐**：
+  - `fusionbox panels docker logs <容器> [--tail N]`：校验容器存在后输出最近 N 行日志（默认 200；容器名/ID
+    严格校验，`--tail` 仅接受数字，非法参数 rc=2）；
+  - `fusionbox panels docker stats [容器] [--json]`：表格（名称 / CPU% / 内存 / 内存% / 网络 / 磁盘 / PIDs）
+    或 `--json` 输出 NDJSON（`docker stats --no-stream --format '{{json .}}'`），便于脚本采集。
+- 帮助与文档：`market managed` 帮助新增 `outdated` 说明；公开文档站 `docs/guide.html` 同步；README 双语
+  速查与最近更新同步；i18n 键数不变（3409）。
+
 ## v1.55.0
 
 - **新增公开文档站**：<https://motao123.github.io/FusionBox/guide.html>（源码 `docs/guide.html`）。覆盖：

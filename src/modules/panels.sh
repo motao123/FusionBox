@@ -92,6 +92,8 @@ panels_docker() {
     detail)       shift; panels_docker_detail "$@" ;;
     install)      panels_docker_install ;;
     ps)           panels_docker_ps ;;
+    logs|log)     shift; panels_docker_logs "$@" ;;
+    stats|usage)  shift; panels_docker_stats "$@" ;;
     images)       panels_docker_images ;;
     prune)        panels_docker_prune ;;
     compose|up)   panels_docker_compose "$@" ;;
@@ -201,6 +203,71 @@ Environment=[redacted: all values omitted]' -- "$target") || return 1
     printf '%s\n' "$stats" 'Runtime memory limit is engine-reported; CPU percent is usage, not a CPU limit.'
   else
     printf '%s\n' 'RuntimeUsage=not sampled (container not running or paused); persisted limits remain above.'
+  fi
+}
+
+panels_docker_logs() {
+  local target="" lines=200 arg
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --tail|-n)
+        shift || true; arg="${1:-}"
+        [[ "$arg" =~ ^[0-9]{1,5}$ && "$arg" -ge 1 ]] || {
+          printf '%s\n' 'Usage: fusionbox panels docker logs CONTAINER [--tail LINES]' >&2; return 2;
+        }
+        lines="$arg" ;;
+      -h|--help) printf '%s\n' 'Usage: fusionbox panels docker logs CONTAINER [--tail LINES]'; return 0 ;;
+      -*) printf '%s\n' 'Usage: fusionbox panels docker logs CONTAINER [--tail LINES]' >&2; return 2 ;;
+      *)
+        if [[ -n "$target" ]]; then
+          printf '%s\n' 'Usage: fusionbox panels docker logs CONTAINER [--tail LINES]' >&2; return 2;
+        fi
+        target="$1" ;;
+    esac
+    shift
+  done
+  [[ -n "$target" && ${#target} -le 255 && "$target" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
+    printf '%s\n' 'Usage: fusionbox panels docker logs CONTAINER [--tail LINES]' >&2; return 2;
+  }
+  command -v docker >/dev/null 2>&1 || { printf '%s\n' 'Docker unavailable: CLI not installed' >&2; return 1; }
+  _panels_docker_read container inspect --format '{{.Id}}' -- "$target" >/dev/null || return 1
+  docker logs --tail "$lines" "$target" 2>&1
+}
+
+panels_docker_stats() {
+  local target="" json=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --json) json=1 ;;
+      -h|--help) printf '%s\n' 'Usage: fusionbox panels docker stats [CONTAINER] [--json]'; return 0 ;;
+      -*) printf '%s\n' 'Usage: fusionbox panels docker stats [CONTAINER] [--json]' >&2; return 2 ;;
+      *)
+        if [[ -n "$target" ]]; then
+          printf '%s\n' 'Usage: fusionbox panels docker stats [CONTAINER] [--json]' >&2; return 2;
+        fi
+        target="$1" ;;
+    esac
+    shift
+  done
+  if [[ -n "$target" ]]; then
+    [[ ${#target} -le 255 && "$target" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || {
+      printf '%s\n' 'Usage: fusionbox panels docker stats [CONTAINER] [--json]' >&2; return 2;
+    }
+  fi
+  command -v docker >/dev/null 2>&1 || { printf '%s\n' 'Docker unavailable: CLI not installed' >&2; return 1; }
+  if [[ -n "$target" ]]; then
+    _panels_docker_read container inspect --format '{{.Id}}' -- "$target" >/dev/null || return 1
+  fi
+  local format
+  if [[ "$json" == "1" ]]; then
+    format='{{json .}}'
+  else
+    format='table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}\t{{.PIDs}}'
+  fi
+  if [[ -n "$target" ]]; then
+    docker stats --no-stream --format "$format" "$target" 2>&1
+  else
+    docker stats --no-stream --format "$format" 2>&1
   fi
 }
 
