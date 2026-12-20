@@ -325,15 +325,18 @@ def _remote_upload(local_path, remote_dir):
 def operate_db(project, action, filename, accepted, remote=None):
     if not accepted:
         raise ValueError('Explicit online-dump or database-restore confirmation required')
+    if action == 'dbdump':
+        with lock(project) as registry:
+            record = load(registry, project)
+            services = db_services(config(record))
+            db_package(filename, record, services, db_dump(project, services))
+        print('Database dump completed; services kept running')
+        if remote is not None:
+            _remote_upload(filename, remote)
+        return
     with lock(project) as registry:
         record = load(registry, project)
         services = db_services(config(record))
-        if action == 'dbdump':
-            db_package(filename, record, services, db_dump(project, services))
-            print('Database dump completed; services kept running')
-            if remote is not None:
-                _remote_upload(filename, remote)
-            return
         with tempfile.TemporaryDirectory(prefix='.db-restore-', dir=BASE) as stage:
             source = Path(stage) / 'input.tar.gz'
             shutil.copyfile(filename, source)
@@ -347,7 +350,7 @@ def operate_db(project, action, filename, accepted, remote=None):
                         if not m or m.group(1) != service:
                             continue
                         _db_restore_apply(kind, m.group(2), archive.extractfile(name).read(), container)
-        print('Database restore completed; services kept running')
+    print('Database restore completed; services kept running')
 
 
 def register(project, compose, accepted):
@@ -535,9 +538,9 @@ def operate(project, action, filename, accepted, remote=None):
                         recovery['restart_safe'] = True
                         raise RuntimeError('Restore failed; original data rolled back; safety archive retained: ' + str(safety)) from None
                     recovery['restart_safe'] = True
-        print(action.capitalize() + ' completed; original running state restored')
-        if action == 'backup' and remote is not None:
-            _remote_upload(filename, remote)
+    print(action.capitalize() + ' completed; original running state restored')
+    if action == 'backup' and remote is not None:
+        _remote_upload(filename, remote)
 
 
 HELP_TEXT = """受管 Compose 备份 / 恢复

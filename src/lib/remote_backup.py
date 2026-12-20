@@ -118,6 +118,7 @@ def push_file(local, remote, timeout=3600):
         spec = validate_remote(spec + local_path.name)
     size = local_path.stat().st_size
     temp = spec + '.fbtmp.' + secrets.token_hex(6)
+    moved = False
     try:
         proc = _run(['copyto', str(local_path), temp], timeout)
         if proc.returncode != 0:
@@ -128,12 +129,13 @@ def push_file(local, remote, timeout=3600):
         proc = _run(['moveto', temp, spec], timeout)
         if proc.returncode != 0:
             raise RemoteBackupError('rclone finalize (moveto) failed')
+        moved = True
         final = remote_stat(spec)
         if final.get('IsDir') or int(final.get('Size', -1)) != size:
             raise RemoteBackupError('remote size verification failed after finalize')
     except BaseException:
         try:
-            _run(['deletefile', temp], timeout=60)
+            _run(['deletefile', spec if moved else temp], timeout=60)
         except Exception:  # noqa: BLE001
             pass
         raise
