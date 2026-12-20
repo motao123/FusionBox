@@ -24,6 +24,19 @@ panels_compose_backup_help() {
   msg ""
 }
 
+panels_cloud_backup_help() {
+  msg_title "$(L MSG_PANEL_0694)"
+  msg ""
+  msg "$(L MSG_PANEL_0695)"
+  msg "$(L MSG_PANEL_0696)"
+  msg "$(L MSG_PANEL_0697)"
+  msg "$(L MSG_PANEL_0698)"
+  msg "$(L MSG_PANEL_0699)"
+  msg ""
+  msg "$(L MSG_PANEL_0700)"
+  msg ""
+}
+
 panels_docker_migration_help() {
   msg_title "$(L MSG_PANEL_0353)"
   msg ""
@@ -55,6 +68,15 @@ panels_main() {
       _require_docker_compose "$(L MSG_PANEL_0364)" || return 1
       _require_python3 "$(L MSG_PANEL_0364)" || return 1
       python3 "$FUSION_SRC/lib/compose_backup.py" "$@"
+      ;;
+    cloud-backup|cloudbackup)
+      _require_root
+      [[ $# -ge 1 ]] || { panels_cloud_backup_help; return 2; }
+      case "$1" in
+        help|-h|--help) panels_cloud_backup_help; return 0 ;;
+      esac
+      _require_python3 "$(L MSG_PANEL_0694)" || return 1
+      python3 -B "$FUSION_SRC/lib/remote_backup.py" "$@"
       ;;
     docker-migration)
       _require_root
@@ -94,6 +116,11 @@ panels_docker() {
     ps)           panels_docker_ps ;;
     logs|log)     shift; panels_docker_logs "$@" ;;
     stats|usage)  shift; panels_docker_stats "$@" ;;
+    update-check|updatecheck|updates)
+      shift
+      _require_python3 "$(L MSG_PANEL_0701)" || return 1
+      python3 -B "$FUSION_SRC/lib/docker_update.py" "$@"
+      ;;
     images)       panels_docker_images ;;
     prune)        panels_docker_prune ;;
     compose|up)   panels_docker_compose "$@" ;;
@@ -1680,9 +1707,11 @@ panels_help() {
   msg_title "$(L MSG_PANEL_0661)"
   msg ""
   msg "$(L MSG_PANEL_0662)"
+  msg "$(L MSG_PANEL_0692)"
   msg "$(L MSG_PANEL_0663)"
   msg "$(L MSG_PANEL_0664)"
   msg "$(L MSG_PANEL_0665)"
+  msg "$(L MSG_PANEL_0693)"
   msg "$(L MSG_PANEL_0666)"
   msg "$(L MSG_PANEL_0667)"
   msg "$(L MSG_PANEL_0668)"

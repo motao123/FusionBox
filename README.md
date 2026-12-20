@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.59.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.60.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.59.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.60.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -194,14 +194,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.59.0**
+> 当前版本 **v1.60.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `proxy sub` 订阅导出**：按已配置节点生成分享链接——默认输出 base64 订阅文本，`--links` 输出明文链接，`-o <文件>` 以 0600 权限写入；支持 VLESS / VMess / Trojan / Hysteria2 / TUIC / Shadowsocks 六种协议，非法参数退出码 2
-- **新增 `system audit` 安全基线只读审计**：检查 SSH root 登录与密码认证、防火墙、fail2ban、内核 ASLR 与 TCP SYN cookies、`/etc/shadow` 与 `/etc/passwd` 权限共 8 项，输出逐项 OK/WARN/FAIL 与汇总；`--json` 机读、存在 FAIL 时退出码 1，不改任何系统配置
-- 公开文档站 `docs/guide.html` 同步安全审计与订阅导出；README 双语、`release-notes.md` 1.59.0；语言包 3417 → 3424 键（+7）
+- **新增 `panels cloud-backup`（rclone 云备份目标）**：`status` 查看 rclone 与 remote 名称；`push` 上传归档（临时名 → 校验大小 → 改名，失败自动清理）；`pull` 下载后校验大小并原子落盘（0600）；`list` 列远端目录，均支持 `--json`；`compose-backup backup/dbdump --remote <remote:目录>` 完成后自动上传并校验大小（上传失败保留本地归档并返回非零）
+- **新增 `panels docker update-check`**：对运行中容器（或指定容器）用本地 `RepoDigests` 对比 `docker buildx imagetools` 获取的远端摘要，输出 `current` / `outdated` / `pinned` / `uncheckable` 与汇总，`--json` 机读；无 buildx / 无网络时降级为 uncheckable，不改动镜像或容器
+- 公开文档站 `docs/guide.html` 同步云备份与更新检查；README 双语、`release-notes.md` 1.60.0；语言包 3424 → 3434 键（+10）
 
 ---
 
@@ -242,6 +242,8 @@ fusionbox mcp                      # 只读 MCP stdio 服务器（供 AI Agent�
 fusionbox cluster health --json    # 多机健康巡检汇总
 fusionbox panels docker logs <NAME> --tail 200  # 容器日志（末尾 200 行）
 fusionbox panels docker stats [NAME] [--json]  # 容器资源快照（--json 为 NDJSON）
+fusionbox panels docker update-check [--json]  # 镜像 digest 对比远程仓库，检测可更新
+fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone 云备份目标（status/push/pull/list）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新
 fusionbox report --html <FILE>     # 生成自包含 HTML 体检报告（- 输出到 stdout）
 ```
