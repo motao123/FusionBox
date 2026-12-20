@@ -137,6 +137,7 @@ proxy_main() {
     sb|singbox)     proxy_sb "$@" ;;
     url|share)      proxy_url "$@" ;;
     sub|subscription) proxy_sub "$@" ;;
+    user|users)     proxy_user "$@" ;;
     menu|main)      proxy_menu ;;
     help|h)         proxy_help ;;
     *)              _module_unknown_cmd "proxy" "$cmd" ;;
@@ -365,6 +366,24 @@ $inbound"
     fi
   done
 
+  # 活动后端 xray 时启用统计 API（多用户流量/配额依赖 user>>>email>>> 统计）。
+  local backend probe_bin="" extra_config=""
+  backend=$(cat "$P_BASE_DIR/current_backend" 2>/dev/null)
+  if [[ "$backend" == "xray" ]]; then
+    local api_inbound='{"listen":"127.0.0.1","port":10085,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1"},"tag":"api"}'
+    if [[ -n "$all_inbounds" ]]; then
+      all_inbounds="${all_inbounds},
+$api_inbound"
+    else
+      all_inbounds="$api_inbound"
+    fi
+    extra_config=',
+  "api": {"tag": "api", "services": ["HandlerService", "StatsService"]},
+  "stats": {},
+  "policy": {"levels": {"0": {"statsUserUplink": true, "statsUserDownlink": true}}},
+  "routing": {"rules": [{"type": "field", "inboundTag": ["api"], "outboundTag": "api"}]}'
+  fi
+
   # 写入前备份旧配置：校验失败时要能真正回滚。
   # 必须在 cat > 之前——写在后面等于备份的是刚写坏的新配置，回滚就成了空操作。
   local prev_cfg=""
@@ -378,15 +397,13 @@ $inbound"
   "inbounds": [
 $all_inbounds
   ],
-  "outbounds": $all_outbounds
+  "outbounds": $all_outbounds$extra_config
 }
 MEOF
   chmod 600 "$P_CONF_DIR/config.json"   # 合并后的配置含全部入站密钥
 
   # 内核配置校验：一个坏 inbound 会拖死统一配置里的全部入站，绝不允许上线。
   # 必须用「当前活动后端」校验：拿别的内核去 test 这份配置会把合法配置误判为坏配置。
-  local backend probe_bin=""
-  backend=$(cat "$P_BASE_DIR/current_backend" 2>/dev/null)
   if [[ -n "$backend" && -x "$P_BIN_DIR/$backend" ]]; then
     probe_bin="$P_BIN_DIR/$backend"
   fi
@@ -823,6 +840,14 @@ proxy_service_menu() {
   pause
 }
 
+_proxy_service_snapshot_users() {
+  [[ "${FUSION_PROXY_SKIP_SNAPSHOT:-0}" == "1" ]] && return 0
+  [[ -f "$P_BASE_DIR/users.json" && -n "${FUSION_SRC:-}" && -f "$FUSION_SRC/lib/proxy_users.py" ]] || return 0
+  local root
+  root=$(cd "$P_BASE_DIR/../../.." 2>/dev/null && pwd) || root="/"
+  ( export FUSION_PROXY_ROOT="$root"; command -v python3 >/dev/null 2>&1 && python3 -B "$FUSION_SRC/lib/proxy_users.py" snapshot >/dev/null 2>&1 ) || true
+}
+
 proxy_service() {
   local action="$1"
   case "$action" in
@@ -836,10 +861,12 @@ proxy_service() {
       fi
       ;;
     stop)
+      _proxy_service_snapshot_users
       systemctl stop fusionbox-proxy 2>/dev/null
       msg_info "$(L MSG_PROXY_0160)"
       ;;
     restart)
+      _proxy_service_snapshot_users
       systemctl reset-failed fusionbox-proxy 2>/dev/null
       systemctl restart fusionbox-proxy 2>/dev/null
       sleep 1
@@ -991,6 +1018,98 @@ proxy_url() {
   msg ""
 }
 
+# ---- 代理多用户 / 流量统计 / 配额 ----
+_proxy_user_root() {
+  if [[ -n "${FUSION_PROXY_ROOT:-}" ]]; then
+    printf '%s\n' "$FUSION_PROXY_ROOT"
+    return 0
+  fi
+  (cd "$P_BASE_DIR/../../.." 2>/dev/null && pwd) || printf '\n'
+}
+
+_proxy_user_backup() {
+  local dir
+  dir=$(mktemp -d) || return 1
+  mkdir -p "$dir/conf"
+  cp -a "$P_CONF_DIR/." "$dir/conf/" 2>/dev/null || true
+  if [[ -f "$P_BASE_DIR/users.json" ]]; then
+    cp -a "$P_BASE_DIR/users.json" "$dir/users.json" 2>/dev/null || true
+  fi
+  printf '%s' "$dir"
+}
+
+_proxy_user_restore() {
+  local dir="$1"
+  if [[ -d "$dir/conf" && -d "$P_CONF_DIR" ]]; then
+    cp -a "$dir/conf/." "$P_CONF_DIR/" 2>/dev/null || true
+  fi
+  if [[ -f "$dir/users.json" ]]; then
+    cp -a "$dir/users.json" "$P_BASE_DIR/users.json" 2>/dev/null || true
+  else
+    rm -f "$P_BASE_DIR/users.json"
+  fi
+}
+
+_proxy_user_mutate() {
+  local backup rc
+  backup=$(_proxy_user_backup) || return 1
+  python3 -B "$FUSION_SRC/lib/proxy_users.py" snapshot >/dev/null 2>&1 || true
+  python3 -B "$FUSION_SRC/lib/proxy_users.py" "$@"
+  rc=$?
+  if [[ $rc -ne 0 ]]; then
+    _proxy_user_restore "$backup"; rm -rf "$backup"; return "$rc"
+  fi
+  if ! _proxy_rebuild_config; then
+    _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
+  fi
+  FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" 2>/dev/null
+  rm -rf "$backup"
+}
+
+_proxy_user_enforce() {
+  local backup rc
+  backup=$(_proxy_user_backup) || return 1
+  python3 -B "$FUSION_SRC/lib/proxy_users.py" enforce "$@"
+  rc=$?
+  if [[ $rc -eq 3 ]]; then
+    if ! _proxy_rebuild_config; then
+      _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
+    fi
+    FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" 2>/dev/null
+    rm -rf "$backup"
+    return 0
+  fi
+  if [[ $rc -ne 0 ]]; then
+    _proxy_user_restore "$backup"
+  fi
+  rm -rf "$backup"
+  return "$rc"
+}
+
+proxy_user() {
+  _require_root || return $?
+  if [[ $# -eq 0 ]]; then set -- list; fi
+  case "$1" in
+    help|-h|--help)
+      msg "$(L MSG_PROXY_0222)"
+      msg "$(L MSG_PROXY_0223)"
+      msg "$(L MSG_PROXY_0224)"
+      msg "$(L MSG_PROXY_0225)"
+      msg "$(L MSG_PROXY_0226)"
+      return 0 ;;
+  esac
+  _require_python3 "$(L MSG_PROXY_0227)" || return 1
+  local root
+  root=$(_proxy_user_root)
+  [[ -n "$root" ]] || root="/"
+  export FUSION_PROXY_ROOT="$root"
+  case "$1" in
+    add|del|disable|enable) _proxy_user_mutate "$@" ;;
+    enforce) _proxy_user_enforce "${@:2}" ;;
+    *) python3 -B "$FUSION_SRC/lib/proxy_users.py" "$@" ;;
+  esac
+}
+
 # 本地订阅 HTTP 服务管理（委托 Python sub_server.py；systemd 单元 fusionbox-sub.service）
 proxy_sub_server() {
   _require_root || return $?
@@ -1080,6 +1199,7 @@ proxy_help() {
   msg "$(L MSG_PROXY_0191 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0210)"
   msg "$(L MSG_PROXY_0220)"
+  msg "$(L MSG_PROXY_0221)"
   msg ""
   msg "$(L MSG_PROXY_0192 "${F_BOLD}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0193 "${F_BOLD}" "${F_RESET}")"

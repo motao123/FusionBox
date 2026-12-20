@@ -6,6 +6,20 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.64.0
+
+- **新增 `fusionbox proxy user` 多用户与流量配额**：`list [节点] [--json]`、`add <节点> <用户> [--quota-gb N]`、
+  `del`、`link`（vless/vmess/trojan 节点；默认用户受保护不可删/不可设配额）；用户写入节点配置并带 `email` 标签，
+  metadata `/etc/fusionbox/proxy/users.json` 与节点配置均 0600 原子写；xray 后端重建 `config.json` 时自动注入
+  `127.0.0.1:10085` API/StatsService 与 `user>>>email>>>` 统计策略。
+- **Xray 统计与配额闭环**：`usage [节点] [--json]` 合并基线字节 + 实时 Xray 计数并标记 exceeded；
+  `quota <节点> <用户> <GB|off>`、`disable`/`enable`、`reset`（清零基线与实时计数）；`enforce [--json]` 将
+  超配额用户移除客户端并置 disabled（基线快照保留全部用户用量）；`schedule install|status|uninstall` 管理
+  每 5 分钟配额 cron（flock + 日志轮转）；代理服务 stop/restart 前自动快照实时用量；修改配置会先校验再重启，
+  失败自动回滚节点配置与 metadata。
+- 公开文档站同步多用户与配额；README 双语与 `docs/release-notes.md` 1.64.0 更新；
+  语言包 3452 → 3459 键（+7）。
+
 ## v1.63.0
 
 - **新增 `fusionbox network ddns` Cloudflare 动态 DNS**：`set <记录> <zone_id> [--type A|AAAA] [--proxied|--no-proxied]`

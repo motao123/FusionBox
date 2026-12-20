@@ -3516,3 +3516,12 @@ MSG_NET_0291="  run [--ip 地址] [--json]      检测公网 IP 并更新 Cloudf
 MSG_NET_0292="  install|status|uninstall       安装 / 查看 / 卸载每 5 分钟 cron（/usr/local/bin/fusionbox-ddns-run）"
 MSG_NET_0293="说明: 令牌可用 --token-stdin 或 CF_API_TOKEN 环境变量提供，经 curl --config - stdin 传 Authorization 头且不落进程参数；--ip 可显式指定更新地址。"
 MSG_NET_0294="Cloudflare DDNS"
+
+# ---- v1.64.0 proxy user 多用户/配额 ----
+MSG_PROXY_0221="  fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule>  多用户 / 流量统计 / 配额（Xray stats）"
+MSG_PROXY_0222="用法: fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule> [参数] [--json]"
+MSG_PROXY_0223="  list [节点] | add <节点> <用户> [--quota-gb N] | del <节点> <用户> | link <节点> <用户>   用户管理（vless/vmess/trojan；默认用户不可删）"
+MSG_PROXY_0224="  usage [节点] [--json] | quota <节点> <用户> <GB|off> | disable/enable <节点> <用户> | reset <节点> <用户>   统计/配额/启停/清零"
+MSG_PROXY_0225="  enforce [--json] | schedule install|status|uninstall   检查超配额并禁用（退出码内部 3 触发重建重启）；可选每 5 分钟 cron"
+MSG_PROXY_0226="说明: 用户写入节点配置并带 email 标签；xray 后端自动注入 127.0.0.1:10085 API/stats；配额统计 = 基线字节 + 当前 Xray 计数，重启前自动快照；修改配置会校验并重启服务。"
+MSG_PROXY_0227="代理多用户与配额"
