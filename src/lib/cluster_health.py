@@ -2,7 +2,9 @@
 """Aggregate `doctor --json` across registered cluster nodes (read-only)."""
 import argparse
 import json
+import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 
@@ -29,6 +31,48 @@ def _parse_doctor(text):
     return None
 
 
+def _run_session(argv, timeout):
+    """Run cluster_session in its own process group; kill the whole group on timeout."""
+    if os.name != 'nt':
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, start_new_session=True)
+    else:
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name != 'nt':
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except OSError:
+                pass
+        else:
+            proc.kill()
+        try:
+            proc.communicate(timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
+        return None, '', 'timeout'
+    return proc.returncode, out or '', err or ''
+
+
+def parse_result(node, target, returncode, stdout):
+    """Turn one remote `doctor --json` invocation into a node result.
+
+    `fusionbox doctor --json` exits 1 when checks FAIL, so JSON must be parsed
+    regardless of returncode; rc!=0 without valid JSON is reported unreachable.
+    """
+    data = _parse_doctor(stdout)
+    summary = data.get('summary') if isinstance(data, dict) else None
+    if not isinstance(summary, dict) or not all(isinstance(summary.get(k), int) for k in ('ok', 'warn', 'fail')):
+        return {'node': node['id'], 'target': target, 'status': 'unreachable',
+                'error': 'ssh-failed' if returncode else 'invalid-json'}
+    status = 'fail' if summary['fail'] else ('warn' if summary['warn'] else 'ok')
+    return {'node': node['id'], 'target': target, 'status': status,
+            'ok': summary['ok'], 'warn': summary['warn'], 'fail': summary['fail'],
+            'version': data.get('version')}
+
+
 def probe(directory, node, identity=None, timeout=25):
     """Run `fusionbox doctor --json` remotely via cluster_session; never raises."""
     script = Path(__file__).with_name('cluster_session.py')
@@ -38,20 +82,12 @@ def probe(directory, node, identity=None, timeout=25):
     argv += ['--', 'fusionbox', 'doctor', '--json']
     target = '%s@%s:%s' % (node.get('user', ''), node.get('host', ''), node.get('port', ''))
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return {'node': node['id'], 'target': target, 'status': 'unreachable', 'error': 'timeout'}
+        returncode, out, _err = _run_session(argv, timeout)
     except OSError:
         return {'node': node['id'], 'target': target, 'status': 'unreachable', 'error': 'exec-failed'}
-    data = _parse_doctor(proc.stdout) if proc.returncode == 0 else None
-    if data is None:
-        return {'node': node['id'], 'target': target, 'status': 'unreachable',
-                'error': 'ssh-failed' if proc.returncode else 'invalid-json'}
-    summary = data.get('summary') if isinstance(data.get('summary'), dict) else {}
-    status = 'fail' if summary.get('fail') else ('warn' if summary.get('warn') else 'ok')
-    return {'node': node['id'], 'target': target, 'status': status,
-            'ok': summary.get('ok', 0), 'warn': summary.get('warn', 0), 'fail': summary.get('fail', 0),
-            'version': data.get('version')}
+    if returncode is None:
+        return {'node': node['id'], 'target': target, 'status': 'unreachable', 'error': 'timeout'}
+    return parse_result(node, target, returncode, out)
 
 
 def summarize(results):
