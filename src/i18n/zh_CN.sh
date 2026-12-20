@@ -3471,3 +3471,12 @@ MSG_INST_0036="将安装指定版本 %s（SHA256 校验后安装）"
 MSG_INST_0037="用法: install.sh [--version vX.Y.Z]"
 MSG_INST_0038="版本号无效: %s（示例: v1.57.0）"
 MSG_INST_0039="版本校验失败：期望 %s，实际 %s"
+
+# ---- v1.59.0 proxy sub / system audit ----
+MSG_PROXY_0210="用法: fusionbox proxy sub [-o <文件>] [--links]（默认输出 base64 订阅；--links 输出明文分享链接）"
+MSG_PROXY_0211="参数错误: %s"
+MSG_PROXY_0212="没有可导出的代理配置"
+MSG_PROXY_0213="写入失败: %s"
+MSG_PROXY_0214="已导出 %s 条节点链接到 %s"
+MSG_SYS_2242="  fusionbox system audit          安全基线只读审计 (--json)"
+MSG_SYS_2243="安全基线审计"

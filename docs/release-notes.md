@@ -6,6 +6,17 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.59.0
+
+- **新增 `fusionbox proxy sub` 订阅导出**：根据已配置的代理节点生成分享链接——默认输出 base64 订阅文本，
+  `--links` 输出明文链接，`-o <文件>` 以 0600 权限写入文件；支持 VLESS / VMess / Trojan / Hysteria2 / TUIC /
+  Shadowsocks 六种协议，非法参数退出码 2。
+- **新增 `fusionbox system audit` 安全基线只读审计**：检查 SSH root 登录与密码认证、防火墙、fail2ban、
+  内核 ASLR 与 TCP SYN cookies、`/etc/shadow` 与 `/etc/passwd` 权限共 8 项，输出逐项 OK/WARN/FAIL 与汇总；
+  `--json` 输出机读结果，存在 FAIL 时退出码 1。只读，不修改任何系统配置。
+- 公开文档站 `docs/guide.html` 同步版本与新增命令；README 双语与 `docs/release-notes.md` 1.59.0 更新；
+  语言包 3417 → 3424 键（+7）。
+
 ## v1.58.0
 
 - **`install.sh` 支持 `--version` 指定版本安装 / 回滚**：
