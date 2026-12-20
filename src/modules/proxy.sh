@@ -7,6 +7,16 @@ P_BIN_DIR="$P_BASE_DIR/bin"
 P_CONF_DIR="$P_BASE_DIR/conf"
 P_LOG_DIR="/var/log/fusionbox-proxy"
 P_SERVICE_DIR="/etc/systemd/system"
+# 可选根目录覆盖（隔离测试/镜像）：shell 侧与 proxy_users.py 使用同一根目录。
+if [[ -n "${FUSION_PROXY_ROOT:-}" && "${FUSION_PROXY_ROOT%/}" != "" ]]; then
+  _FB_PROXY_ROOT="${FUSION_PROXY_ROOT%/}"
+  P_BASE_DIR="${_FB_PROXY_ROOT}/etc/fusionbox/proxy"
+  P_BIN_DIR="$P_BASE_DIR/bin"
+  P_CONF_DIR="$P_BASE_DIR/conf"
+  P_LOG_DIR="${_FB_PROXY_ROOT}/var/log/fusionbox-proxy"
+  P_SERVICE_DIR="${_FB_PROXY_ROOT}/etc/systemd/system"
+  unset _FB_PROXY_ROOT
+fi
 
 # ---- 支持的后端 ----
 # 仅列「本模块能生成并校验其配置」的服务端内核：xray / v2ray 由本模块直接生成
@@ -378,7 +388,7 @@ $api_inbound"
       all_inbounds="$api_inbound"
     fi
     extra_config=',
-  "api": {"tag": "api", "services": ["HandlerService", "StatsService"]},
+  "api": {"tag": "api", "services": ["StatsService"]},
   "stats": {},
   "policy": {"levels": {"0": {"statsUserUplink": true, "statsUserDownlink": true}}},
   "routing": {"rules": [{"type": "field", "inboundTag": ["api"], "outboundTag": "api"}]}'
@@ -856,8 +866,10 @@ proxy_service() {
       systemctl start fusionbox-proxy 2>/dev/null
       if systemctl is-active fusionbox-proxy &>/dev/null; then
         msg_ok "$(L MSG_PROXY_0158)"
+        return 0
       else
         msg_err "$(L MSG_PROXY_0159)"
+        return 1
       fi
       ;;
     stop)
@@ -872,8 +884,10 @@ proxy_service() {
       sleep 1
       if systemctl is-active fusionbox-proxy &>/dev/null; then
         msg_ok "$(L MSG_PROXY_0161)"
+        return 0
       else
         msg_err "$(L MSG_PROXY_0162)"
+        return 1
       fi
       ;;
   esac
@@ -1052,8 +1066,8 @@ _proxy_user_restore() {
 
 _proxy_user_mutate() {
   local backup rc
-  backup=$(_proxy_user_backup) || return 1
   python3 -B "$FUSION_SRC/lib/proxy_users.py" snapshot >/dev/null 2>&1 || true
+  backup=$(_proxy_user_backup) || return 1
   python3 -B "$FUSION_SRC/lib/proxy_users.py" "$@"
   rc=$?
   if [[ $rc -ne 0 ]]; then
@@ -1062,8 +1076,11 @@ _proxy_user_mutate() {
   if ! _proxy_rebuild_config; then
     _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
   fi
-  FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" 2>/dev/null
+  if ! FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1; then
+    _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
+  fi
   rm -rf "$backup"
+  return 0
 }
 
 _proxy_user_enforce() {
@@ -1075,7 +1092,9 @@ _proxy_user_enforce() {
     if ! _proxy_rebuild_config; then
       _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
     fi
-    FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" 2>/dev/null
+    if ! FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1; then
+      _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
+    fi
     rm -rf "$backup"
     return 0
   fi

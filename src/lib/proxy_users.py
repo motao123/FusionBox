@@ -626,10 +626,8 @@ def cmd_snapshot(paths, args, json_output):
     if not meta.get('nodes'):
         return 0
     try:
-        live = _query_stats(paths)
+        live = _query_stats(paths, reset=True)
     except UserError:
-        return 0
-    if not live:
         return 0
     changed = False
     for stem, node in meta['nodes'].items():
