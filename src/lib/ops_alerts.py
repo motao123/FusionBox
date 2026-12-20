@@ -15,7 +15,8 @@ import time
 
 STATE_DEFAULT = '/var/lib/fusionbox/ops-alerts.json'
 MAX_AGE_DAYS = 14
-MIN_SAMPLE_INTERVAL = 3600
+SAMPLE_BUCKET = 3600
+BASELINE_TOLERANCE = 7200
 USAGE = ('Usage: fusionbox system alerts [--json] [--cert-days N] '
          '[--growth-24h POINTS] [--growth-7d POINTS]')
 
@@ -98,8 +99,9 @@ def _save_state(path, samples):
 
 
 def _delta_since(samples, now, seconds, current_percent):
-    threshold = now - seconds
-    candidates = [item for item in samples if item['ts'] <= threshold]
+    target = now - seconds
+    candidates = [item for item in samples
+                  if target - BASELINE_TOLERANCE <= item['ts'] <= target]
     if not candidates:
         return None
     reference = max(candidates, key=lambda item: item['ts'])
@@ -109,10 +111,13 @@ def _delta_since(samples, now, seconds, current_percent):
 def _record_sample(samples, now, snapshot):
     horizon = now - MAX_AGE_DAYS * 86400
     window = [item for item in samples if item['ts'] >= horizon]
-    current = {'ts': int(now), 'used_percent': snapshot['used_percent'],
+    bucket = int(now // SAMPLE_BUCKET * SAMPLE_BUCKET)
+    current = {'ts': bucket, 'used_percent': snapshot['used_percent'],
                'avail_bytes': snapshot['avail_bytes']}
-    if window and now - window[-1]['ts'] < MIN_SAMPLE_INTERVAL:
+    if window and window[-1]['ts'] // SAMPLE_BUCKET == bucket // SAMPLE_BUCKET:
         window[-1] = current
+    elif window and window[-1]['ts'] >= bucket:
+        pass
     else:
         window.append(current)
     cap = MAX_AGE_DAYS * 24 + 24
