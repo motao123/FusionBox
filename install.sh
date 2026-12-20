@@ -113,7 +113,8 @@ while [[ $# -gt 0 ]]; do
       [[ -n "${1:-}" ]] || { msg_err "$(L MSG_INST_0038 "--version")"; msg "$(L MSG_INST_0037)"; exit 2; }
       TARGET_TAG="$1" ;;
     --version=*)
-      TARGET_TAG="${1#--version=}" ;;
+      TARGET_TAG="${1#--version=}"
+      [[ -n "$TARGET_TAG" ]] || { msg_err "$(L MSG_INST_0038 "--version")"; msg "$(L MSG_INST_0037)"; exit 2; } ;;
     -h|--help|help)
       msg "$(L MSG_INST_0037)"; exit 0 ;;
     *)
