@@ -3471,3 +3471,12 @@ MSG_INST_0036="Installing requested version %s (checksum-verified release packag
 MSG_INST_0037="Usage: install.sh [--version vX.Y.Z]"
 MSG_INST_0038="Invalid version: %s (example: v1.57.0)"
 MSG_INST_0039="Version verification failed: expected %s, got %s"
+
+# ---- v1.59.0 proxy sub / system audit ----
+MSG_PROXY_0210="Usage: fusionbox proxy sub [-o <file>] [--links] (default: base64 subscription; --links: plain share links)"
+MSG_PROXY_0211="Invalid argument: %s"
+MSG_PROXY_0212="No proxy configurations to export"
+MSG_PROXY_0213="Write failed: %s"
+MSG_PROXY_0214="Exported %s node link(s) to %s"
+MSG_SYS_2242="  fusionbox system audit          Read-only security baseline audit (--json)"
+MSG_SYS_2243="Security baseline audit"

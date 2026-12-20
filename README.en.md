@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.58.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.59.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.58.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.59.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -195,14 +195,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.58.0**
+> Current version **v1.59.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`install.sh` supports `--version vX.Y.Z`**: install/roll back to a specific release - verified only against that tag's `SHA256SUMS` and asset name; a pinned download failure retries the same tag on the mirror and never falls back to the main snapshot or a local tree; after extraction `version.txt` must match the requested version; `--help` and invalid arguments (rc=2) print clear usage
-- **Docker trial image added**: `Dockerfile` + `.dockerignore` + GHCR workflow (tags push `ghcr.io/motao123/fusionbox:<tag>` and `latest`, manual `workflow_dispatch` pushes `edge`); inside the container run `docker run --rm fusionbox doctor` / `status --json` / `report --html -`
-- The public docs page `docs/guide.html` documents version pinning and the Docker trial; bilingual README and `release-notes.md` 1.58.0 updated; language packs 3413 -> 3417 keys (+4)
+- **`proxy sub` subscription export added**: generate share links from configured nodes - default output is a base64 subscription; `--links` prints plain links; `-o <file>` writes a 0600 file; supports VLESS / VMess / Trojan / Hysteria2 / TUIC / Shadowsocks; invalid arguments exit 2
+- **`system audit` read-only security baseline added**: checks SSH root login and password auth, firewall, fail2ban, kernel ASLR and TCP SYN cookies, and `/etc/shadow` + `/etc/passwd` permissions (8 checks), printing OK/WARN/FAIL per item plus a summary; `--json` for machines, exit 1 when any FAIL, changes nothing
+- The public docs page `docs/guide.html` documents the security audit and subscription export; bilingual README and `release-notes.md` 1.59.0 updated; language packs 3417 -> 3424 keys (+7)
 
 ---
 
@@ -272,6 +272,7 @@ fusionbox proxy stop             # Stop the proxy service
 fusionbox proxy restart          # Restart the proxy service
 fusionbox proxy status           # Show proxy status (incl. 233boy sing-box instances)
 fusionbox proxy url <name>       # Generate a share link
+fusionbox proxy sub              # Export a subscription (default: base64; --links: plain; -o: 0600 file)
 fusionbox proxy del <name>       # Delete a config
 fusionbox proxy bbr              # Enable BBR acceleration
 ```
@@ -311,6 +312,7 @@ fusionbox system clean           # System cleanup
 fusionbox system tools           # System tools submenu
 fusionbox system reinstall       # One-shot OS reinstall (TTY only, YES gate, irreversible)
 fusionbox system health-check    # Scheduled health check (install/uninstall/status/run)
+fusionbox system audit            # Read-only security baseline audit (--json; 8 checks)
 fusionbox system sshkey          # SSH key management
 fusionbox system firewall        # Firewall management
 fusionbox system cron            # Cron job management

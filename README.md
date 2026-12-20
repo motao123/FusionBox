@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.58.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.59.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.58.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.59.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -194,14 +194,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.58.0**
+> 当前版本 **v1.59.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **`install.sh` 支持 `--version vX.Y.Z`**：指定版本安装/回滚——仅按该 tag 的 `SHA256SUMS` 校验并按资产名校验；钉定版本下载失败时只会用镜像重试同一 tag，绝不回退到 main 快照或本地树；解包后还会核对 `version.txt` 与目标版本一致；`--help` 与非法参数（rc=2）均有明确提示
-- **新增 Docker 试用镜像**：`Dockerfile` + `.dockerignore` + GHCR 工作流（tag 推送 `ghcr.io/motao123/fusionbox:<tag>` 与 `latest`，手动 `workflow_dispatch` 推 `edge`）；容器内可直接 `docker run --rm fusionbox doctor` / `status --json` / `report --html -`
-- 公开文档站 `docs/guide.html` 同步版本钉定与 Docker 试用法；README 双语、`release-notes.md` 1.58.0；语言包 3413 → 3417 键（+4）
+- **新增 `proxy sub` 订阅导出**：按已配置节点生成分享链接——默认输出 base64 订阅文本，`--links` 输出明文链接，`-o <文件>` 以 0600 权限写入；支持 VLESS / VMess / Trojan / Hysteria2 / TUIC / Shadowsocks 六种协议，非法参数退出码 2
+- **新增 `system audit` 安全基线只读审计**：检查 SSH root 登录与密码认证、防火墙、fail2ban、内核 ASLR 与 TCP SYN cookies、`/etc/shadow` 与 `/etc/passwd` 权限共 8 项，输出逐项 OK/WARN/FAIL 与汇总；`--json` 机读、存在 FAIL 时退出码 1，不改任何系统配置
+- 公开文档站 `docs/guide.html` 同步安全审计与订阅导出；README 双语、`release-notes.md` 1.59.0；语言包 3417 → 3424 键（+7）
 
 ---
 
@@ -271,6 +271,7 @@ fusionbox proxy stop             # 停止代理服务
 fusionbox proxy restart          # 重启代理服务
 fusionbox proxy status           # 查看代理状态（含 233boy sing-box 实例）
 fusionbox proxy url <名称>       # 生成分享链接
+fusionbox proxy sub              # 导出订阅（默认 base64；--links 明文；-o 写 0600 文件）
 fusionbox proxy del <名称>       # 删除配置
 fusionbox proxy bbr              # 启用 BBR 加速
 ```
@@ -310,6 +311,7 @@ fusionbox system clean           # 系统清理
 fusionbox system tools           # 系统工具子菜单
 fusionbox system reinstall       # 系统一键重装（仅 TTY，YES 门禁，不可回滚）
 fusionbox system health-check    # 定时健康巡检（install/uninstall/status/run）
+fusionbox system audit            # 安全基线只读审计（--json 机读，8 项检查）
 fusionbox system sshkey          # SSH 密钥管理
 fusionbox system firewall        # 防火墙管理
 fusionbox system cron            # 定时任务管理

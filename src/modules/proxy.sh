@@ -136,6 +136,7 @@ proxy_main() {
     bbr)            proxy_bbr "$@" ;;
     sb|singbox)     proxy_sb "$@" ;;
     url|share)      proxy_url "$@" ;;
+    sub|subscription) proxy_sub "$@" ;;
     menu|main)      proxy_menu ;;
     help|h)         proxy_help ;;
     *)              _module_unknown_cmd "proxy" "$cmd" ;;
@@ -940,6 +941,29 @@ proxy_bbr() {
 }
 
 # ---- 分享链接 ----
+# 从单个节点配置生成分享 URI（$2 可选传入公网 IP，避免批量导出时重复探测）
+_proxy_share_uri() {
+  local conf_file="$1" ip="${2:-}" port proto uuid pass net
+  port=$(grep -o '"port": [0-9]*' "$conf_file" | head -1 | awk '{print $2}')
+  proto=$(grep -o '"protocol": "[a-z0-9-]*' "$conf_file" | head -1 | cut -d'"' -f4)
+  uuid=$(grep -o '"id": "[^"]*"' "$conf_file" | head -1 | cut -d'"' -f4)
+  pass=$(grep -o '"password": "[^"]*"' "$conf_file" | head -1 | cut -d'"' -f4)
+  net=$(grep -o '"network": "[a-z0-9]*"' "$conf_file" | head -1 | cut -d'"' -f4)
+  [[ -n "$port" ]] || return 1
+  if [[ -z "$ip" ]]; then
+    ip="${F_IP:-$(curl -s4 --connect-timeout 5 ip.sb 2>/dev/null || echo "YOUR_IP")}"
+  fi
+  case "$proto" in
+    vless) printf 'vless://%s@%s:%s?type=%s\n' "$uuid" "$ip" "$port" "${net:-tcp}" ;;
+    vmess) printf 'vmess://%s\n' "$(printf '{"v":"2","add":"%s","port":"%s","id":"%s"}' "$ip" "$port" "$uuid" | base64 -w0 2>/dev/null)" ;;
+    trojan) printf 'trojan://%s@%s:%s\n' "$pass" "$ip" "$port" ;;
+    hysteria2) printf 'hysteria2://%s@%s:%s\n' "$pass" "$ip" "$port" ;;
+    tuic) printf 'tuic://%s:%s@%s:%s\n' "$uuid" "$pass" "$ip" "$port" ;;
+    shadowsocks) printf 'ss://%s@%s:%s\n' "$(printf 'aes-256-gcm:%s' "$pass" | base64 -w0 2>/dev/null)" "$ip" "$port" ;;
+    *) return 1 ;;
+  esac
+}
+
 proxy_url() {
   local name="$1"
   if [[ -z "$name" ]]; then
@@ -955,23 +979,65 @@ proxy_url() {
     return 1
   fi
 
-  local port=$(grep -o '"port": [0-9]*' "$conf_file" | head -1 | awk '{print $2}')
-  local proto=$(grep -o '"protocol": "[a-z]*' "$conf_file" | head -1 | cut -d'"' -f4)
-  local uuid=$(grep -o '"id": "[^"]*"' "$conf_file" | head -1 | cut -d'"' -f4)
-  local pass=$(grep -o '"password": "[^"]*"' "$conf_file" | head -1 | cut -d'"' -f4)
-  local ip="${F_IP:-$(curl -s4 --connect-timeout 5 ip.sb 2>/dev/null || echo "YOUR_IP")}"
-
+  local uri
   msg_title "$(L MSG_PROXY_0176)"
-  case "$proto" in
-    vless)   msg_tip "vless://$uuid@$ip:$port?type=tcp" ;;
-    vmess)   msg_tip "vmess://$(echo -n "{\"v\":\"2\",\"add\":\"$ip\",\"port\":\"$port\",\"id\":\"$uuid\"}" | base64 -w0 2>/dev/null)" ;;
-    trojan)  msg_tip "trojan://$pass@$ip:$port" ;;
-    hysteria2) msg_tip "hysteria2://$pass@$ip:$port" ;;
-    tuic)    msg_tip "tuic://$uuid:$pass@$ip:$port" ;;
-    shadowsocks) msg_tip "ss://$(echo -n "aes-256-gcm:$pass" | base64 -w0 2>/dev/null)@$ip:$port" ;;
-    *)       msg_info "$(L MSG_PROXY_0177 "$ip" "$port")" ;;
-  esac
+  if uri=$(_proxy_share_uri "$conf_file"); then
+    msg_tip "$uri"
+  else
+    local port=$(grep -o '"port": [0-9]*' "$conf_file" | head -1 | awk '{print $2}')
+    local ip="${F_IP:-$(curl -s4 --connect-timeout 5 ip.sb 2>/dev/null || echo "YOUR_IP")}"
+    msg_info "$(L MSG_PROXY_0177 "$ip" "$port")"
+  fi
   msg ""
+}
+
+# 订阅导出：默认 base64 订阅文本（每行一个分享链接）；--links 输出明文。
+# -o FILE 写入 0600 文件；不指定时输出到 stdout（便于重定向/管道）。
+proxy_sub() {
+  local mode="b64" out=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --links|--raw|--plain) mode="links" ;;
+      -o|--output)
+        shift || true
+        [[ -n "${1:-}" ]] || { msg_err "$(L MSG_PROXY_0211 "--output")"; msg "$(L MSG_PROXY_0210)"; return 2; }
+        out="$1" ;;
+      -h|--help|help) msg "$(L MSG_PROXY_0210)"; return 0 ;;
+      *) msg_err "$(L MSG_PROXY_0211 "$1")"; msg "$(L MSG_PROXY_0210)"; return 2 ;;
+    esac
+    shift
+  done
+  [[ -d "$P_CONF_DIR" ]] || { msg_err "$(L MSG_PROXY_0212)"; return 1; }
+  local ip="${F_IP:-$(curl -s4 --connect-timeout 5 ip.sb 2>/dev/null || echo "YOUR_IP")}"
+  local f links="" count=0 uri
+  for f in "$P_CONF_DIR"/*.json; do
+    [[ -f "$f" ]] || continue
+    [[ "$(basename "$f")" == "config.json" ]] && continue
+    if uri=$(_proxy_share_uri "$f" "$ip"); then
+      links="${links}${uri}"$'\n'
+      count=$((count + 1))
+    fi
+  done
+  if [[ $count -eq 0 ]]; then
+    msg_err "$(L MSG_PROXY_0212)"
+    return 1
+  fi
+  local payload="$links"
+  if [[ "$mode" != "links" ]]; then
+    if printf x | base64 -w0 >/dev/null 2>&1; then
+      payload="$(printf '%s' "$links" | base64 -w0)"
+    else
+      payload="$(printf '%s' "$links" | base64 | tr -d '\n')"
+    fi
+  fi
+  if [[ -n "$out" ]]; then
+    ( umask 077; printf '%s\n' "$payload" > "$out" ) || { msg_err "$(L MSG_PROXY_0213 "$out")"; return 1; }
+    msg_ok "$(L MSG_PROXY_0214 "$count" "$out")"
+  elif [[ "$mode" == "links" ]]; then
+    printf '%s' "$links"
+  else
+    printf '%s\n' "$payload"
+  fi
 }
 
 # ---- 帮助 ----
@@ -991,6 +1057,7 @@ proxy_help() {
   msg "$(L MSG_PROXY_0189 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0190 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0191 "${F_GREEN}" "${F_RESET}")"
+  msg "$(L MSG_PROXY_0210)"
   msg ""
   msg "$(L MSG_PROXY_0192 "${F_BOLD}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0193 "${F_BOLD}" "${F_RESET}")"

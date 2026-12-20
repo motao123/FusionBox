@@ -17,6 +17,7 @@ system_main() {
     users)            _require_python3 "$(L MSG_SYS_1086)" || return 1; system_users "$@" ;;
     hardening)        _require_python3 "$(L MSG_SYS_1087)" || return 1; system_hardening ;;
     security|sec)     _require_python3 "$(L MSG_SYS_1088)" || return 1; system_security "$@" ;;
+    audit|baseline)   _require_python3 "$(L MSG_SYS_2243)" || return 1; system_audit "$@" ;;
     ssh-preflight)    system_ssh_preflight "$@" ;;
     ssh-candidate)    _require_python3 "$(L MSG_SYS_1089)" || return 1; system_ssh_candidate "$@" ;;
     sshkey|ssh)       _require_python3 "$(L MSG_SYS_1090)" || return 1; system_sshkey "$@" ;;
@@ -4068,6 +4069,12 @@ HCEOF
   chmod 644 "$_HEALTH_CRON" || return 1
 }
 
+# 安全基线只读审计（CIS-lite）：system audit [--json]
+system_audit() {
+  _require_root
+  python3 -B "$FUSION_SRC/lib/audit.py" "$@"
+}
+
 system_health_check() {
   _require_root
   local action="${1:-status}"
@@ -5104,6 +5111,7 @@ system_help() {
   msg "$(L MSG_SYS_2142)"
   msg "$(L MSG_SYS_2143)"
   msg "$(L MSG_SYS_2215)"
+  msg "$(L MSG_SYS_2242)"
   msg "$(L MSG_SYS_2144)"
   msg "$(L MSG_SYS_2145)"
   msg "$(L MSG_SYS_2146)"
