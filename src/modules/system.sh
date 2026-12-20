@@ -3546,7 +3546,7 @@ _fb_telegram_send() (
 # URL 只经 curl --config 的 stdin 传入（不出现在 argv）；payload 写入 0600 临时文件。
 _fb_webhook_send() (
   set +x
-  local url="$1" text="$2" fmt="${3:-auto}" host payload tmp rc
+  local url="$1" text="$2" fmt="${3:-auto}" host payload tmp rc response
   umask 077
   [[ "$url" =~ ^https?://[^[:space:]]+$ ]] || return 1
   [[ "$url" == *'"'* || "$url" == *"'"* || "$url" == *\\* ]] && return 1
@@ -3570,8 +3570,14 @@ _fb_webhook_send() (
     feishu|dingtalk|wecom|generic)
       payload=$(python3 -c 'import json,sys; fmt,text=sys.argv[1],sys.argv[2]; d=({"msg_type":"text","content":{"text":text}} if fmt=="feishu" else ({"msgtype":"text","text":{"content":text}} if fmt in ("dingtalk","wecom") else {"text":text})); print(json.dumps(d,ensure_ascii=False))' "$fmt" "$text" 2>/dev/null) || { rm -f "$tmp"; return 1; }
       printf '%s' "$payload" > "$tmp" || { rm -f "$tmp"; return 1; }
-      printf 'url = "%s"\n' "$url" | curl -q -fsS --max-time 10 --config - -H 'Content-Type: application/json' --data-binary "@$tmp" >/dev/null 2>&1
-      rc=$? ;;
+      response=$(printf 'url = "%s"\n' "$url" | curl -q -fsS --max-time 10 --config - -H 'Content-Type: application/json' --data-binary "@$tmp" 2>/dev/null)
+      rc=$?
+      if [[ $rc -eq 0 ]]; then
+        case "$fmt" in
+          feishu) printf '%s' "$response" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if (isinstance(d,dict) and (d.get("code")==0 or d.get("StatusCode")==0)) else 1)' 2>/dev/null || rc=1 ;;
+          dingtalk|wecom) printf '%s' "$response" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if (isinstance(d,dict) and d.get("errcode")==0) else 1)' 2>/dev/null || rc=1 ;;
+        esac
+      fi ;;
     *) rc=1 ;;
   esac
   rm -f "$tmp"
@@ -3869,6 +3875,13 @@ system_notify() {
       msg "$(L MSG_SYS_1915 "${F_BOLD}" "${F_RESET}" "${F_YELLOW}" "${F_RESET}")"
       msg_warn "$(L MSG_SYS_1916)"
     fi
+    local wh_url wh_fmt wh_host
+    wh_url=$(_notify_conf_get WEBHOOK_URL 2>/dev/null || true)
+    if [[ -n "$wh_url" ]]; then
+      wh_host=$(printf '%s' "$wh_url" | sed -E 's#^https?://([^/:?#]+).*#\1#' 2>/dev/null || true)
+      wh_fmt=$(_notify_conf_get WEBHOOK_FORMAT 2>/dev/null || true)
+      msg "  $(L MSG_SYS_2231 "$wh_host" "${wh_fmt:-auto}")"
+    fi
     msg "$(L MSG_SYS_1917 "${F_BOLD}" "${F_RESET}" "$([[ -f /etc/cron.d/fusionbox-notify ]] && echo "已安装 (每 5 分钟)" || echo "未安装")")"
     msg ""
     msg "$(L MSG_SYS_1918 "${F_GREEN}" "${F_RESET}")"
@@ -3919,7 +3932,7 @@ system_notify() {
         _log_write "$(L MSG_SYS_1936)"
         pause ;;
       2)
-        if [[ -z "$(_notify_conf_get TG_BOT_TOKEN)" ]]; then
+        if [[ -z "$(_notify_conf_get TG_BOT_TOKEN)" && -z "$(_notify_conf_get WEBHOOK_URL)" ]]; then
           msg_warn "$(L MSG_SYS_1937)"
           pause; continue
         fi
@@ -3929,7 +3942,7 @@ system_notify() {
         fi
         pause ;;
       3)
-        if [[ -z "$(_notify_conf_get TG_BOT_TOKEN)" ]]; then
+        if [[ -z "$(_notify_conf_get TG_BOT_TOKEN)" && -z "$(_notify_conf_get WEBHOOK_URL)" ]]; then
           msg_warn "$(L MSG_SYS_1937)"
           pause; continue
         fi
