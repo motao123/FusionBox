@@ -3177,7 +3177,7 @@ TEOF
 _traffic_guard_install_bin() {
   mkdir -p /usr/local/bin /etc/fusionbox /var/lib/fusionbox /var/log
 
-  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state _fb_cron_i18n_init; } > /usr/local/bin/fusionbox-traffic-guard || return 1
+  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_webhook_send _fb_atomic_state _fb_cron_i18n_init; } > /usr/local/bin/fusionbox-traffic-guard || return 1
   cat >> /usr/local/bin/fusionbox-traffic-guard << 'TGEOF'
 #!/bin/bash
 # FusionBox 流量阈值保护脚本（由 fusionbox system traffic-guard 安装）
@@ -3271,13 +3271,22 @@ if [[ "$limit_bytes" =~ ^[0-9]+$ ]] && [[ "$limit_bytes" -gt 0 ]] && \
   note="$(L MSG_SYS_1845 "${used_gb}" "${LIMIT_GB}" "$IFACE" "$ACTION")"
   log_line "$note"
 
-  # Telegram 通知（若已配置 /etc/fusionbox/notify.conf）
+  # 通知（若已配置 /etc/fusionbox/notify.conf）：Telegram / Webhook 各自独立
   if [[ -f "$NOTIFY_CONF" ]]; then
+    sent=0; failed=0
     t=$(grep -m1 '^TG_BOT_TOKEN=' "$NOTIFY_CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
     c=$(grep -m1 '^TG_CHAT_ID=' "$NOTIFY_CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
     if [[ -n "$t" && -n "$c" ]]; then
-      _fb_telegram_send "$t" "$c" "$note" || exit 1
+      sent=1
+      _fb_telegram_send "$t" "$c" "$note" || failed=1
     fi
+    w=$(grep -m1 '^WEBHOOK_URL=' "$NOTIFY_CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    wf=$(grep -m1 '^WEBHOOK_FORMAT=' "$NOTIFY_CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    if [[ -n "$w" ]]; then
+      sent=1
+      _fb_webhook_send "$w" "$note" "${wf:-auto}" || failed=1
+    fi
+    if [[ $sent -eq 1 && $failed -ne 0 ]]; then exit 1; fi
   fi
 
   if [[ "$ACTION" == "shutdown" ]]; then
@@ -3499,6 +3508,9 @@ _notify_conf_get() {
 # 用法: _notify_conf_write <token> <chat_id> <cpu> <mem> <disk> <cooldown>
 _notify_conf_write() {
   local token="$1" chat="$2" acpu="$3" amem="$4" adisk="$5" cool="$6"
+  local wh whf
+  wh=$(_notify_conf_get WEBHOOK_URL 2>/dev/null || true)
+  whf=$(_notify_conf_get WEBHOOK_FORMAT 2>/dev/null || true)
   umask 077
   mkdir -p /etc/fusionbox
   cat > /etc/fusionbox/notify.conf << NEOF
@@ -3512,6 +3524,8 @@ ALERT_DISK=$adisk
 # 冷却时间（分钟），同一告警在冷却期内只发送一次
 COOLDOWN_MIN=$cool
 NEOF
+  if [[ -n "$wh" ]]; then printf "WEBHOOK_URL='%s'\n" "$wh" >> /etc/fusionbox/notify.conf; fi
+  if [[ -n "$whf" ]]; then printf 'WEBHOOK_FORMAT=%s\n' "$whf" >> /etc/fusionbox/notify.conf; fi
   chmod 600 /etc/fusionbox/notify.conf
 }
 
@@ -3526,6 +3540,69 @@ _fb_telegram_send() (
     curl -q -fsS --max-time 10 --config - --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" 2>/dev/null) || return 1
   printf '%s' "$response" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(not isinstance(d,dict) or d.get("ok") is not True)' 2>/dev/null
 )
+
+# 用法: _fb_webhook_send <url> <text> [format]
+# format: auto|feishu|dingtalk|wecom|ntfy|generic（auto 按主机名识别，默认 generic）
+# URL 只经 curl --config 的 stdin 传入（不出现在 argv）；payload 写入 0600 临时文件。
+_fb_webhook_send() (
+  set +x
+  local url="$1" text="$2" fmt="${3:-auto}" host payload tmp rc
+  umask 077
+  [[ "$url" =~ ^https?://[^[:space:]]+$ ]] || return 1
+  [[ "$url" == *'"'* || "$url" == *"'"* || "$url" == *\\* ]] && return 1
+  if [[ "$fmt" == "auto" || -z "$fmt" ]]; then
+    host=$(printf '%s' "$url" | sed -E 's#^https?://([^/:?#]+).*#\1#' | tr 'A-Z' 'a-z')
+    case "$host" in
+      open.feishu.cn|www.feishu.cn|open.larksuite.com) fmt=feishu ;;
+      oapi.dingtalk.com) fmt=dingtalk ;;
+      qyapi.weixin.qq.com) fmt=wecom ;;
+      ntfy.sh|*.ntfy.sh) fmt=ntfy ;;
+      *) fmt=generic ;;
+    esac
+  fi
+  tmp=$(mktemp "${TMPDIR:-/tmp}/fb-webhook.XXXXXX" 2>/dev/null) || return 1
+  chmod 600 "$tmp" 2>/dev/null || true
+  case "$fmt" in
+    ntfy)
+      printf '%s' "$text" > "$tmp" || { rm -f "$tmp"; return 1; }
+      printf 'url = "%s"\n' "$url" | curl -q -fsS --max-time 10 --config - -H 'Title: FusionBox' --data-binary "@$tmp" >/dev/null 2>&1
+      rc=$? ;;
+    feishu|dingtalk|wecom|generic)
+      payload=$(python3 -c 'import json,sys; fmt,text=sys.argv[1],sys.argv[2]; d=({"msg_type":"text","content":{"text":text}} if fmt=="feishu" else ({"msgtype":"text","text":{"content":text}} if fmt in ("dingtalk","wecom") else {"text":text})); print(json.dumps(d,ensure_ascii=False))' "$fmt" "$text" 2>/dev/null) || { rm -f "$tmp"; return 1; }
+      printf '%s' "$payload" > "$tmp" || { rm -f "$tmp"; return 1; }
+      printf 'url = "%s"\n' "$url" | curl -q -fsS --max-time 10 --config - -H 'Content-Type: application/json' --data-binary "@$tmp" >/dev/null 2>&1
+      rc=$? ;;
+    *) rc=1 ;;
+  esac
+  rm -f "$tmp"
+  return $rc
+)
+
+# 写入/更新/删除 notify.conf 里的单个键（保留其它键；0600 原子替换）
+_notify_conf_set() {
+  local key="$1" value="$2" conf="/etc/fusionbox/notify.conf" tmp
+  umask 077
+  mkdir -p /etc/fusionbox || return 1
+  tmp=$(mktemp "${conf}.XXXXXX" 2>/dev/null) || return 1
+  if [[ -f "$conf" ]]; then
+    grep -v "^[[:space:]]*${key}=" "$conf" > "$tmp" 2>/dev/null || true
+  else
+    printf '# FusionBox alert config (credentials, mode 600)\nALERT_CPU=90\nALERT_MEM=90\nALERT_DISK=90\nCOOLDOWN_MIN=30\n' > "$tmp"
+  fi
+  if ! printf '%s=%s\n' "$key" "$value" >> "$tmp"; then rm -f "$tmp"; return 1; fi
+  chmod 600 "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$conf" 2>/dev/null || { rm -f "$tmp"; return 1; }
+}
+
+_notify_conf_unset() {
+  local key="$1" conf="/etc/fusionbox/notify.conf" tmp
+  [[ -f "$conf" ]] || return 0
+  umask 077
+  tmp=$(mktemp "${conf}.XXXXXX" 2>/dev/null) || return 1
+  grep -v "^[[:space:]]*${key}=" "$conf" > "$tmp" 2>/dev/null || true
+  chmod 600 "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$conf" 2>/dev/null || { rm -f "$tmp"; return 1; }
+}
 
 _fb_atomic_state() (
   umask 077
@@ -3554,30 +3631,97 @@ _fb_cron_i18n_init() {
   fi
 }
 
-# 用法: _notify_send "消息文本"（不会打印 token）
+# 用法: _notify_send "消息文本"（不会打印 token / webhook URL）
 _notify_send() (
   set +x
   local text="$1"
-  local token chat
-  token=$(_notify_conf_get TG_BOT_TOKEN)
-  chat=$(_notify_conf_get TG_CHAT_ID)
+  local token chat webhook fmt any=0 ok=1
+  token=$(_notify_conf_get TG_BOT_TOKEN 2>/dev/null || true)
+  chat=$(_notify_conf_get TG_CHAT_ID 2>/dev/null || true)
+  webhook=$(_notify_conf_get WEBHOOK_URL 2>/dev/null || true)
+  fmt=$(_notify_conf_get WEBHOOK_FORMAT 2>/dev/null || true)
+  fmt=${fmt:-auto}
 
-  if [[ -z "$token" || -z "$chat" ]]; then
+  if [[ -n "$token" && -n "$chat" ]]; then
+    any=1
+    _fb_telegram_send "$token" "$chat" "$text" || ok=0
+  fi
+  if [[ -n "$webhook" ]]; then
+    any=1
+    _fb_webhook_send "$webhook" "$text" "$fmt" || ok=0
+  fi
+  if [[ $any -eq 0 ]]; then
     msg_warn "$(L MSG_SYS_1897)"
     return 1
   fi
-
-  if _fb_telegram_send "$token" "$chat" "$text"; then
+  if [[ $ok -eq 1 ]]; then
     return 0
   fi
   msg_err "$(L MSG_SYS_1898)"
   return 1
 )
 
+# 通用 Webhook 配置：fusionbox system notify webhook [show|set <URL> [格式]|off|test]
+system_notify_webhook() {
+  local action="${1:-show}"
+  case "$action" in
+    show|status)
+      local url fmt host
+      url=$(_notify_conf_get WEBHOOK_URL 2>/dev/null || true)
+      fmt=$(_notify_conf_get WEBHOOK_FORMAT 2>/dev/null || true)
+      if [[ -n "$url" ]]; then
+        host=$(printf '%s' "$url" | sed -E 's#^https?://([^/:?#]+).*#\1#' 2>/dev/null || true)
+        msg_ok "$(L MSG_SYS_2231 "$host" "${fmt:-auto}")"
+      else
+        msg_info "$(L MSG_SYS_2230)"
+      fi
+      ;;
+    set|add)
+      local url="${2:-}" fmt="${3:-auto}"
+      if [[ -z "$url" || ! "$url" =~ ^https?://[^[:space:]]+$ ]] || \
+         [[ "$url" == *'"'* || "$url" == *"'"* || "$url" == *\\* ]]; then
+        msg_err "$(L MSG_SYS_2238)"; return 2
+      fi
+      case "$fmt" in
+        auto|feishu|dingtalk|wecom|ntfy|generic) ;;
+        *) msg_err "$(L MSG_SYS_2239 "$fmt")"; return 2 ;;
+      esac
+      _notify_conf_set WEBHOOK_URL "'$url'" || { msg_err "$(L MSG_SYS_2240)"; return 1; }
+      if [[ "$fmt" == "auto" ]]; then
+        _notify_conf_unset WEBHOOK_FORMAT
+      else
+        _notify_conf_set WEBHOOK_FORMAT "$fmt" || { msg_err "$(L MSG_SYS_2240)"; return 1; }
+      fi
+      msg_ok "$(L MSG_SYS_2232 "$fmt")"
+      ;;
+    off|remove|unset)
+      _notify_conf_unset WEBHOOK_URL
+      _notify_conf_unset WEBHOOK_FORMAT
+      msg_ok "$(L MSG_SYS_2233)"
+      ;;
+    test)
+      if [[ -z "$(_notify_conf_get WEBHOOK_URL 2>/dev/null || true)" ]]; then
+        msg_warn "$(L MSG_SYS_2230)"; return 1
+      fi
+      if _notify_send "$(L MSG_SYS_2234)"; then
+        msg_ok "$(L MSG_SYS_2235)"
+      else
+        msg_err "$(L MSG_SYS_2241)"
+        return 1
+      fi
+      ;;
+    help|-h|--help)
+      msg "$(L MSG_SYS_2236)"
+      ;;
+    *)
+      msg_err "$(L MSG_SYS_2237 "$action")"; return 2 ;;
+  esac
+}
+
 _notify_install_check() {
   mkdir -p /usr/local/bin /etc/fusionbox /var/lib/fusionbox /var/log
 
-  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state _fb_cron_i18n_init; } > /usr/local/bin/fusionbox-notify-check || return 1
+  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_webhook_send _fb_atomic_state _fb_cron_i18n_init; } > /usr/local/bin/fusionbox-notify-check || return 1
   cat >> /usr/local/bin/fusionbox-notify-check << 'NEOF'
 #!/bin/bash
 # FusionBox 资源告警检查（由 fusionbox system notify 安装）
@@ -3599,12 +3743,14 @@ flock -n 9 || exit 0
 
 TG_BOT_TOKEN="${TG_BOT_TOKEN:-}"
 TG_CHAT_ID="${TG_CHAT_ID:-}"
+WEBHOOK_URL="${WEBHOOK_URL:-}"
+WEBHOOK_FORMAT="${WEBHOOK_FORMAT:-auto}"
 ALERT_CPU="${ALERT_CPU:-90}"
 ALERT_MEM="${ALERT_MEM:-90}"
 ALERT_DISK="${ALERT_DISK:-90}"
 COOLDOWN_MIN="${COOLDOWN_MIN:-30}"
 [[ "$COOLDOWN_MIN" =~ ^[0-9]+$ ]] || COOLDOWN_MIN=30
-[[ -n "$TG_BOT_TOKEN" && -n "$TG_CHAT_ID" ]] || exit 0
+[[ -n "$TG_BOT_TOKEN" && -n "$TG_CHAT_ID" ]] || [[ -n "$WEBHOOK_URL" ]] || exit 0
 
 mkdir -p "$STATE_DIR" 2>/dev/null
 touch "$LOG" 2>/dev/null
@@ -3641,7 +3787,16 @@ if [[ $((now - LAST_ALERT)) -lt $((COOLDOWN_MIN * 60)) ]]; then exit 0; fi
 
 note="$(L MSG_SYS_1901 "$host" "$alert" "${ALERT_CPU}" "${ALERT_MEM}" "${ALERT_DISK}")"
 log_line "$note"
-_fb_telegram_send "$TG_BOT_TOKEN" "$TG_CHAT_ID" "$note" || exit 1
+sent=0; failed=0
+if [[ -n "$TG_BOT_TOKEN" && -n "$TG_CHAT_ID" ]]; then
+  sent=1
+  _fb_telegram_send "$TG_BOT_TOKEN" "$TG_CHAT_ID" "$note" || failed=1
+fi
+if [[ -n "$WEBHOOK_URL" ]]; then
+  sent=1
+  _fb_webhook_send "$WEBHOOK_URL" "$note" "$WEBHOOK_FORMAT" || failed=1
+fi
+[[ $sent -eq 1 && $failed -eq 0 ]] || exit 1
 _fb_atomic_state "$STATE" "LAST_ALERT=$now" || exit 1
 NEOF
   chmod 755 /usr/local/bin/fusionbox-notify-check
@@ -3690,6 +3845,13 @@ _notify_status() {
 
 system_notify() {
   _require_root
+  if [[ -n "${1:-}" ]]; then
+    case "$1" in
+      webhook) shift; system_notify_webhook "$@" ;;
+      *) _module_unknown_cmd "system notify" "$1" ;;
+    esac
+    return $?
+  fi
   while true; do
     clear
     _print_banner
@@ -3810,7 +3972,7 @@ _HEALTH_STATE="/var/lib/fusionbox/health-check.state"
 
 _health_install() {
   mkdir -p /usr/local/bin /etc/fusionbox /etc/cron.d /var/lib/fusionbox /var/log || return 1
-  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_atomic_state _fb_cron_i18n_init; } > "$_HEALTH_SCRIPT" || return 1
+  { printf '#!/bin/bash\nset +x\n'; declare -f _fb_telegram_send _fb_webhook_send _fb_atomic_state _fb_cron_i18n_init; } > "$_HEALTH_SCRIPT" || return 1
   cat >> "$_HEALTH_SCRIPT" << 'HEOF'
 #!/bin/bash
 # FusionBox 定时健康巡检（由 fusionbox system health-check install 安装）
@@ -3864,15 +4026,21 @@ if [[ "$fail_n" -gt 0 ]]; then
   if [[ $((now - LAST_ALERT)) -ge $((COOLDOWN_MIN * 60)) ]] && [[ -f "$CONF" ]]; then
     t=$(grep -m1 '^TG_BOT_TOKEN=' "$CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
     c=$(grep -m1 '^TG_CHAT_ID=' "$CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
-    if [[ -n "$t" && -n "$c" ]]; then
+    w=$(grep -m1 '^WEBHOOK_URL=' "$CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    wf=$(grep -m1 '^WEBHOOK_FORMAT=' "$CONF" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    if [[ -n "$t" && -n "$c" ]] || [[ -n "$w" ]]; then
       host=$(hostname 2>/dev/null || echo unknown)
       note="$(L MSG_SYS_2225 "$host" "$fail_n" "$warn_n" "$ok_n")"
       [[ -n "$fail_ids" ]] && note="$note [$fail_ids]"
-      if _fb_telegram_send "$t" "$c" "$note"; then
-        _fb_atomic_state "$STATE" "LAST_ALERT=$now" || exit 1
-      else
-        exit 1
+      sent=0; failed=0
+      if [[ -n "$t" && -n "$c" ]]; then
+        sent=1; _fb_telegram_send "$t" "$c" "$note" || failed=1
       fi
+      if [[ -n "$w" ]]; then
+        sent=1; _fb_webhook_send "$w" "$note" "${wf:-auto}" || failed=1
+      fi
+      [[ $sent -eq 1 && $failed -eq 0 ]] || exit 1
+      _fb_atomic_state "$STATE" "LAST_ALERT=$now" || exit 1
     fi
   fi
 fi

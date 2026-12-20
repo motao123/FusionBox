@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.53.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.54.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -191,14 +191,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.53.0**
+> 当前版本 **v1.54.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox metrics`**：Prometheus 文本指标（版本 / CPU / 负载 / 内存 / 根分区 / 依赖）；`--textfile <路径>` 原子写入 0644，供 node_exporter textfile collector 采集，直接接进 Prometheus / Grafana / Beszel 生态
-- **新增 `fusionbox mcp`**：只读 MCP stdio 服务器（`initialize` / `tools/list` / `tools/call`），向 AI Agent 暴露 4 个只读工具——`fusionbox_doctor`、`fusionbox_status`、`fusionbox_search`、`fusionbox_market_catalog`
-- **新增 `fusionbox cluster health [--json]`**：遍历集群节点逐台跑 `doctor --json`，汇总 ok/warn/fail/unreachable 与 overall（退出码 0 ok/warn、1 fail/不可达）；语言包 3390 → 3397 键（+7）
+- **通用 Webhook 通知**：`fusionbox system notify webhook` 支持 `show` / `set` / `off` / `test`；`notify.conf` 新增 `WEBHOOK_URL` / `WEBHOOK_FORMAT`，格式支持 `feishu`、`dingtalk`、`wecom`、`ntfy`、`generic` 与 `auto` 主机名识别；URL 只经 curl stdin 传递、不落 argv，`show` 脱敏只显示主机
+- **三套定时脚本统一接入**：`notify-check`（资源）、`traffic-guard`（流量）、`health-check`（doctor）都能在没有 Telegram 凭据时仅靠 Webhook 工作；配了哪个发哪个，重试/冷却逻辑不变
+- 语言包 3397 → 3409 键（+12）；菜单保存 Telegram 配置时保留已有 Webhook 设置
 
 ---
 
