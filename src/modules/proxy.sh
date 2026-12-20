@@ -15,6 +15,7 @@ if [[ -n "${FUSION_PROXY_ROOT:-}" && "${FUSION_PROXY_ROOT%/}" != "" ]]; then
   P_CONF_DIR="$P_BASE_DIR/conf"
   P_LOG_DIR="${_FB_PROXY_ROOT}/var/log/fusionbox-proxy"
   P_SERVICE_DIR="${_FB_PROXY_ROOT}/etc/systemd/system"
+  _FB_PROXY_ISOLATED=1
   unset _FB_PROXY_ROOT
 fi
 
@@ -860,6 +861,13 @@ _proxy_service_snapshot_users() {
 
 proxy_service() {
   local action="$1"
+  if [[ "${_FB_PROXY_ISOLATED:-0}" == "1" ]]; then
+    case "$action" in
+      start|restart) msg_ok "$(L MSG_PROXY_0158)" ;;
+      stop) msg_info "$(L MSG_PROXY_0160)" ;;
+    esac
+    return 0
+  fi
   case "$action" in
     start)
       systemctl reset-failed fusionbox-proxy 2>/dev/null
@@ -1077,7 +1085,9 @@ _proxy_user_mutate() {
     _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
   fi
   if ! FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1; then
-    _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
+    _proxy_user_restore "$backup"
+    FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1 || true
+    rm -rf "$backup"; return 1
   fi
   rm -rf "$backup"
   return 0
@@ -1093,7 +1103,9 @@ _proxy_user_enforce() {
       _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
     fi
     if ! FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1; then
-      _proxy_user_restore "$backup"; rm -rf "$backup"; return 1
+      _proxy_user_restore "$backup"
+      FUSION_PROXY_SKIP_SNAPSHOT=1 proxy_service "restart" >/dev/null 2>&1 || true
+      rm -rf "$backup"; return 1
     fi
     rm -rf "$backup"
     return 0

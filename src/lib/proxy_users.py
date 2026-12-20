@@ -619,6 +619,19 @@ def cmd_reset(paths, args, json_output):
     return 0
 
 
+def _add_live_to_base(meta, live):
+    changed = False
+    for stem, node in meta['nodes'].items():
+        for entry in ((node or {}).get('users') or {}).values():
+            if not isinstance(entry, dict):
+                continue
+            counter = live.get(entry.get('email'))
+            if counter:
+                entry['base_bytes'] = int(entry.get('base_bytes') or 0) + counter['uplink'] + counter['downlink']
+                changed = True
+    return changed
+
+
 def cmd_snapshot(paths, args, json_output):
     if args:
         raise ValueError('snapshot takes no arguments')
@@ -629,15 +642,7 @@ def cmd_snapshot(paths, args, json_output):
         live = _query_stats(paths, reset=True)
     except UserError:
         return 0
-    changed = False
-    for stem, node in meta['nodes'].items():
-        for entry in ((node or {}).get('users') or {}).values():
-            if not isinstance(entry, dict):
-                continue
-            counter = live.get(entry.get('email'))
-            if counter:
-                entry['base_bytes'] = int(entry.get('base_bytes') or 0) + counter['uplink'] + counter['downlink']
-                changed = True
+    changed = _add_live_to_base(meta, live)
     if changed:
         _save_meta(paths, meta)
     if json_output:
@@ -657,7 +662,7 @@ def cmd_enforce(paths, args, json_output):
         if json_output:
             print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
-    live = _query_stats(paths)
+    live = _query_stats(paths, reset=True)
     exceeded = []
     for row in rows:
         if not row['active'] or row['quota_bytes'] is None:
@@ -667,6 +672,8 @@ def cmd_enforce(paths, args, json_output):
         if used > row['quota_bytes']:
             exceeded.append((row, used))
     if not exceeded:
+        if _add_live_to_base(meta, live):
+            _save_meta(paths, meta)
         result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'proxy-users', 'subaction': 'enforce',
                   'changed': False, 'checked': len(rows), 'disabled': []}
         if json_output:
@@ -675,13 +682,7 @@ def cmd_enforce(paths, args, json_output):
             print('No over-quota users.')
         return 0
     changed_nodes = {}
-    for stem, node in meta['nodes'].items():
-        for entry in ((node or {}).get('users') or {}).values():
-            if not isinstance(entry, dict):
-                continue
-            counter = live.get(entry.get('email'))
-            if counter:
-                entry['base_bytes'] = int(entry.get('base_bytes') or 0) + counter['uplink'] + counter['downlink']
+    _add_live_to_base(meta, live)
     disabled = []
     for row, used in exceeded:
         path = paths['conf'] / (row['node'] + '.json')
