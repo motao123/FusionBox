@@ -6,14 +6,14 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.54.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.55.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
 [![GitHub release downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fmotao123.github.io%2FFusionBox%2Fgenerated%2Fgithub-downloads-shield.json)](https://github.com/motao123/FusionBox/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/motao123/FusionBox)](https://github.com/motao123/FusionBox/stargazers)
 
-English | [简体中文](README.md)
+English | [简体中文](README.md) | [Docs](https://motao123.github.io/FusionBox/guide.html)
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
@@ -192,14 +192,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.54.0**
+> Current version **v1.55.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **Generic Webhook notifications**: `fusionbox system notify webhook` supports `show` / `set` / `off` / `test`; `notify.conf` gains `WEBHOOK_URL` / `WEBHOOK_FORMAT` with formats `feishu`, `dingtalk`, `wecom`, `ntfy`, `generic` and `auto` host detection; the URL is passed to curl only via stdin (never argv) and `show` masks it to the host only
-- **All three cron scripts wired in**: `notify-check` (resources), `traffic-guard` (traffic) and `health-check` (doctor) now work with Webhook only when no Telegram credentials exist; whichever is configured is used, with unchanged retry/cooldown semantics
-- Language packs 3397 -> 3409 keys (+12); saving Telegram settings in the menu preserves existing Webhook settings
+- **New public documentation site**: a new GitHub Pages page `guide.html` (source `docs/guide.html`) - quick start (install / `doctor` self-check / language / update / uninstall), 9-module cheat sheet, automation and integrations (JSON output, Prometheus metrics, MCP read-only tools, `cluster health`, Webhook alerts), app market, backup and migration, security and privacy, FAQ and links; shares the light/dark theme with the homepage
+- **Entry points wired**: homepage nav / hero button / footer and both READMEs now link to "Docs"; the page includes real command examples (`metrics` output shape, `cluster health` JSON, `mcp` config snippet, Webhook format table, `health-check` usage)
+- Docs-only release: no command behavior changed; language packs stay at 3409 keys; the page states it matches v1.55.0
 
 ---
 

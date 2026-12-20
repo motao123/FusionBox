@@ -6,14 +6,14 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.54.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.55.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
 [![GitHub 主包下载量](https://img.shields.io/endpoint?url=https%3A%2F%2Fmotao123.github.io%2FFusionBox%2Fgenerated%2Fgithub-downloads-shield.json)](https://github.com/motao123/FusionBox/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/motao123/FusionBox)](https://github.com/motao123/FusionBox/stargazers)
 
-[简体中文](README.md) | [English](README.en.md)
+[简体中文](README.md) | [English](README.en.md) | [在线文档](https://motao123.github.io/FusionBox/guide.html)
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
@@ -191,14 +191,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.54.0**
+> 当前版本 **v1.55.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **通用 Webhook 通知**：`fusionbox system notify webhook` 支持 `show` / `set` / `off` / `test`；`notify.conf` 新增 `WEBHOOK_URL` / `WEBHOOK_FORMAT`，格式支持 `feishu`、`dingtalk`、`wecom`、`ntfy`、`generic` 与 `auto` 主机名识别；URL 只经 curl stdin 传递、不落 argv，`show` 脱敏只显示主机
-- **三套定时脚本统一接入**：`notify-check`（资源）、`traffic-guard`（流量）、`health-check`（doctor）都能在没有 Telegram 凭据时仅靠 Webhook 工作；配了哪个发哪个，重试/冷却逻辑不变
-- 语言包 3397 → 3409 键（+12）；菜单保存 Telegram 配置时保留已有 Webhook 设置
+- **新增公开文档站**：GitHub Pages 新页面 `guide.html`（源码 `docs/guide.html`）——快速开始（安装 / `doctor` 自检 / 语言 / 更新 / 卸载）、9 大模块速查、自动化与集成（JSON 输出、Prometheus 指标、MCP 只读工具、`cluster health`、Webhook 告警）、应用市场、备份与迁移、安全与隐私、FAQ 与链接；与首页共用深浅色主题
+- **入口打通**：首页导航 / 首屏按钮 / 页脚与中英 README 顶部均加入「文档 / Docs」入口；文档页内含真实命令示例（`metrics` 输出结构、`cluster health` JSON、`mcp` 配置片段、Webhook 格式表、`health-check` 用法）
+- 本版只新增文档与入口，不改动任何命令行为；语言包 3409 键不变；文档标注对应 v1.55.0
 
 ---
 

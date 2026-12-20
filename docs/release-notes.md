@@ -6,6 +6,16 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.55.0
+
+- **新增公开文档站**：<https://motao123.github.io/FusionBox/guide.html>（源码 `docs/guide.html`）。覆盖：
+  快速开始（安装、`doctor` 自检、语言切换、更新/自动更新/卸载）、9 大模块速查表、自动化与集成（JSON 输出、
+  Prometheus `metrics` 与 node_exporter 接入、MCP 只读工具、`cluster health` 多机汇总、Webhook 告警格式与
+  用法）、应用市场（受管 / 经典 / 官方脚本）、备份与迁移（Compose 备份、dbdump/dbrestore、跨主机迁移）、
+  安全与隐私、FAQ 与链接。
+- 首页导航、首屏按钮、页脚与中英 README 顶部新增「文档 / Docs」入口；文档页与首页共用深浅色主题。
+- 本版只新增文档与入口，不改动任何命令行为（i18n 3409 键不变）。
+
 ## v1.54.0
 
 - **新增通用 Webhook 通知渠道**：`fusionbox system notify webhook [show | set <URL> [格式] | off | test]`，
