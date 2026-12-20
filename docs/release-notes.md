@@ -6,6 +6,18 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.57.0
+
+- **新增 `fusionbox report --html <FILE>`**：只读生成自包含单页 HTML 体检报告（深浅色自适应），数据来自
+  `status --json` 与 `doctor --json`：主机 / FusionBox 版本 / OS / CPU / 内存（含已用百分比）/ 根分区、
+  4 项依赖、模块状态、doctor 检查明细与 OK/WARN/FAIL 汇总；所有字段做 HTML 转义。`--html -` 输出到 stdout；
+  写文件自动创建父目录并原子替换（0644）；非 root 可运行；非法参数 rc=2。
+- **补齐开源社区工程文件**：`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、
+  `.github/ISSUE_TEMPLATE/bug_report.yml`、`.github/ISSUE_TEMPLATE/feature_request.yml`、
+  `.github/PULL_REQUEST_TEMPLATE.md`。
+- 公开文档站 `docs/guide.html` 新增「HTML 体检报告」小节；README 双语速查与最近更新同步；
+  语言包 3409 → 3413 键（+4）。
+
 ## v1.56.0
 
 - **新增 `fusionbox market managed outdated [--json]`**：只读、离线检查已安装受管应用是否有目录更新——

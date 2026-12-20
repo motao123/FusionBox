@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.56.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.57.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -191,14 +191,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.56.0**
+> 当前版本 **v1.57.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox market managed outdated [--json]`**：离线检查已安装受管应用是否有目录更新——声明式条目逐服务比对已存快照与当前目录镜像（标注 `update=images` 或 `reinstall`），固定摘要的 legacy 条目用容器引擎 RepoDigests 判定，纯标签/无法判定标 `uncheckable`，已下架标 `removed`；返回 `current/outdated/uncheckable/removed` 汇总
-- **Docker 日常命令补齐**：`fusionbox panels docker logs <NAME> [--tail N]`（校验容器存在后输出日志）与 `fusionbox panels docker stats [NAME] [--json]`（表格或 NDJSON 资源快照，`--json` 便于脚本采集）
-- 语言包键数不变（3409）；`market managed` 帮助与测试同步更新
+- **新增 `fusionbox report --html <FILE>`**：只读生成自包含单页 HTML 体检报告（深浅色自适应）——汇总主机/OS/CPU/内存/磁盘、4 项依赖、9 模块状态与 `doctor` 检查明细+汇总；`--html -` 输出到 stdout，写文件原子替换 0644；非 root 可用
+- **补齐开源社区工程文件**：`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/bug_report.yml`、`.github/ISSUE_TEMPLATE/feature_request.yml` 与 `.github/PULL_REQUEST_TEMPLATE.md`
+- 公开文档站 `docs/guide.html` 新增 HTML 体检报告小节；README 双语速查同步；语言包 3409 → 3413 键（+4）
 
 ---
 
@@ -240,6 +240,7 @@ fusionbox cluster health --json    # 多机健康巡检汇总
 fusionbox panels docker logs <NAME> --tail 200  # 容器日志（末尾 200 行）
 fusionbox panels docker stats [NAME] [--json]  # 容器资源快照（--json 为 NDJSON）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新
+fusionbox report --html <FILE>     # 生成自包含 HTML 体检报告（- 输出到 stdout）
 ```
 
 </details>
