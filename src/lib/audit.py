@@ -3,10 +3,14 @@
 import argparse
 import json
 import os
+from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
 import sys
+import tempfile
+import time
 
 
 def _run(argv, timeout=10):
@@ -183,11 +187,60 @@ def evaluate(snapshot):
             'summary': summary, 'checks': checks}
 
 
+def save_report(report, directory=None, keep=30):
+    directory = Path(directory or os.environ.get('FUSION_AUDIT_DIR', '/var/lib/fusionbox/audit'))
+    directory.mkdir(parents=True, exist_ok=True)
+    os.chmod(directory, 0o700)
+    stamp = time.strftime('%Y%m%d-%H%M%S', time.gmtime())
+    path = directory / ('audit-%s.json' % stamp)
+    counter = 1
+    while path.exists():
+        path = directory / ('audit-%s-%d.json' % (stamp, counter))
+        counter += 1
+    payload = json.dumps(report, ensure_ascii=False, sort_keys=True) + '\n'
+    fd, temp = tempfile.mkstemp(prefix='.fbtmp-', dir=str(directory))
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            stream.write(payload)
+        os.chmod(temp, 0o600)
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+    def _order(item):
+        match = re.fullmatch(r'audit-(\d{8}-\d{6})(?:-(\d+))?\.json', item.name)
+        if match:
+            return (match.group(1), int(match.group(2) or 0))
+        return (item.name, 0)
+
+    files = sorted(directory.glob('audit-*.json'), key=_order)
+    if keep > 0 and len(files) > keep:
+        for old in files[:-keep]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+    return str(path)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
+    parser.add_argument('--save', action='store_true',
+                        help='Save a timestamped 0600 JSON report under /var/lib/fusionbox/audit (keep newest 30)')
     args = parser.parse_args(argv)
     report = evaluate(gather())
+    saved = None
+    if args.save:
+        try:
+            saved = save_report(report)
+        except OSError as error:
+            print('Error: failed to save audit report: ' + str(error), file=sys.stderr)
+            return 1
+        report['saved_to'] = saved
     if args.json:
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
     else:
@@ -196,6 +249,8 @@ def main(argv=None):
         print('summary: ok=%d warn=%d fail=%d overall=%s' % (
             report['summary']['ok'], report['summary']['warn'], report['summary']['fail'],
             report['overall']))
+        if saved:
+            print('saved: ' + saved)
     return 0 if report['overall'] in ('ok', 'warn') else 1
 
 

@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.61.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.62.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.61.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.62.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,15 +199,15 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.61.0**
+> Current version **v1.62.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **Cloud backup loop closed**: `panels cloud-backup` adds `prune` (keep the newest N files) and `schedule install|status|run|uninstall` (daily backup of all registered Compose projects, default 03:00 / keep 7); `compose-backup restore/dbrestore --from-remote <remote:file>` pulls and size-verifies an archive directly from an rclone remote
-- **`system alerts` certificate expiry and disk trend reminders added**: stores hourly root disk snapshots for 14 days and alerts on 24h growth >= 5 points, 7d growth >= 10 points or certificates with <= 15 days left, scanning `/etc/letsencrypt/live` and Nginx `ssl_certificate`; wired into the `system health-check` scheduled alerts (Telegram / Webhook, 6h cooldown)
-- **Managed app backups integrated**: `market managed backup/restore/dbdump/dbrestore` reuse Compose and logical database backup with `--remote` / `--from-remote`
-- Public docs page embeds the CLI demo image `docs/generated/demo-cli.svg`; bilingual README and `release-notes.md` 1.61.0 updated; language packs 3434 -> 3439 keys (+5)
+- **`proxy sub server install|status|uninstall|url` local subscription HTTP service added**: token-protected read-only server (default `127.0.0.1:18080`, `--bind` / `--port`); `/sub/<token>` returns a base64 subscription and `/sub/<token>/links` returns plain links; 0600 token file, redacted access logs, systemd unit `fusionbox-sub.service`; binds localhost by default, expose only via firewall or an HTTPS reverse proxy
+- **`system audit --save` audit history export**: saves a timestamped JSON report under `/var/lib/fusionbox/audit/` (directory 0700 / file 0600, keeps the newest 30); `--json` returns `saved_to` and text output prints the `saved:` path
+- **CycloneDX 1.4 SBOM added to release assets**: both GitHub and CNB release pipelines generate `FusionBox-vX.Y.Z.sbom.json` (per-file SHA-256 and size, reproducible) and include it in `SHA256SUMS` and release assets
+- Public docs page documents the subscription service and audit export; bilingual README and `release-notes.md` 1.62.0 updated; language packs 3439 -> 3445 keys (+6)
 
 ---
 
@@ -281,6 +281,7 @@ fusionbox proxy restart          # Restart the proxy service
 fusionbox proxy status           # Show proxy status (incl. 233boy sing-box instances)
 fusionbox proxy url <name>       # Generate a share link
 fusionbox proxy sub              # Export a subscription (default: base64; --links: plain; -o: 0600 file)
+fusionbox proxy sub server install  # Local subscription HTTP service (token auth, systemd)
 fusionbox proxy del <name>       # Delete a config
 fusionbox proxy bbr              # Enable BBR acceleration
 ```
@@ -320,7 +321,7 @@ fusionbox system clean           # System cleanup
 fusionbox system tools           # System tools submenu
 fusionbox system reinstall       # One-shot OS reinstall (TTY only, YES gate, irreversible)
 fusionbox system health-check    # Scheduled health check (install/uninstall/status/run)
-fusionbox system audit            # Read-only security baseline audit (--json; 8 checks)
+fusionbox system audit            # Read-only security baseline audit (--json; --save keeps history)
 fusionbox system alerts           # Certificate expiry and disk trend reminders (--json)
 fusionbox system sshkey          # SSH key management
 fusionbox system firewall        # Firewall management

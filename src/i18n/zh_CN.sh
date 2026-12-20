@@ -3478,7 +3478,7 @@ MSG_PROXY_0211="参数错误: %s"
 MSG_PROXY_0212="没有可导出的代理配置"
 MSG_PROXY_0213="写入失败: %s"
 MSG_PROXY_0214="已导出 %s 条节点链接到 %s"
-MSG_SYS_2242="  fusionbox system audit          安全基线只读审计 (--json)"
+MSG_SYS_2242="  fusionbox system audit          安全基线只读审计 (--json / --save 保存历史)"
 MSG_SYS_2243="安全基线审计"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
@@ -3499,3 +3499,11 @@ MSG_PANEL_0703="  schedule install <remote:目录> [--hour H] [--keep N]  每日
 MSG_PANEL_0704="  schedule status|run|uninstall     查看 / 立即执行 / 卸载定时异地备份"
 MSG_SYS_2244="  fusionbox system alerts         证书到期与磁盘趋势提醒 (--json)"
 MSG_SYS_2245="系统提醒"
+
+# ---- v1.62.0 proxy sub server ----
+MSG_PROXY_0215="用法: fusionbox proxy sub server <install|status|uninstall|url> [--port 18080] [--bind 127.0.0.1]"
+MSG_PROXY_0216="代理订阅服务"
+MSG_PROXY_0217="  install    生成/保留访问令牌并安装 fusionbox-sub.service（默认 127.0.0.1:18080）"
+MSG_PROXY_0218="  status     查看安装/运行状态；uninstall 卸载并移除令牌；url 打印本地订阅地址"
+MSG_PROXY_0219="说明: 订阅路径 /sub/<令牌>（base64）与 /sub/<令牌>/links（明文）；令牌文件 0600；对外请经防火墙或 HTTPS 反向代理。"
+MSG_PROXY_0220="  fusionbox proxy sub server install|status|uninstall|url  本地订阅 HTTP 服务（令牌鉴权，systemd）"
