@@ -398,17 +398,20 @@ def cmd_run(ip_override=None, json_output=False):
         raise DdnsError('DNS record not found in Cloudflare zone (create it first): ' + record)
     record_id = str(match.get('id') or '')
     previous = match.get('content')
+    previous_proxied = bool(match.get('proxied'))
     if not record_id:
         raise DdnsError('Cloudflare DNS record id missing')
-    if _same_ip(previous, ip):
+    content_changed = not _same_ip(previous, ip)
+    proxy_changed = previous_proxied != proxied
+    if not content_changed and not proxy_changed:
         status = 'unchanged'
         result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'ddns', 'subaction': 'run',
                   'provider': 'cloudflare', 'status': status, 'record': record, 'type': kind,
                   'ip': ip, 'previous_ip': previous, 'proxied': proxied,
-                  'record_id': record_id}
+                  'previous_proxied': previous_proxied, 'record_id': record_id}
     else:
-        body = {'type': kind, 'name': record, 'content': ip,
-                'ttl': match.get('ttl') or 1, 'proxied': proxied}
+        ttl = 1 if proxied else (match.get('ttl') if type(match.get('ttl')) is int and match.get('ttl') > 0 else 1)
+        body = {'type': kind, 'name': record, 'content': ip, 'ttl': ttl, 'proxied': proxied}
         fd, temp = tempfile.mkstemp(prefix='fb-ddns-', suffix='.json')
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as stream:
@@ -422,13 +425,14 @@ def cmd_run(ip_override=None, json_output=False):
             except OSError:
                 pass
         updated_result = updated.get('result')
-        if not isinstance(updated_result, dict) or not _same_ip(updated_result.get('content'), ip):
-            raise DdnsError('Cloudflare update response did not confirm the new address')
+        if not isinstance(updated_result, dict) or not _same_ip(updated_result.get('content'), ip) \
+                or bool(updated_result.get('proxied')) != proxied:
+            raise DdnsError('Cloudflare update response did not confirm the new IP/proxy settings')
         status = 'updated'
         result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'ddns', 'subaction': 'run',
                   'provider': 'cloudflare', 'status': status, 'record': record, 'type': kind,
                   'ip': ip, 'previous_ip': previous, 'proxied': proxied,
-                  'record_id': record_id}
+                  'previous_proxied': previous_proxied, 'record_id': record_id}
     try:
         _write_state(paths, result)
     except OSError:
