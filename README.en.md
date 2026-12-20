@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.60.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.61.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.60.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.61.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -74,6 +74,10 @@ curl -fsSL "https://cnb.cool/code_free/FusionBox/-/releases/download/$tag/SHA256
 The installer also **switches to this mirror automatically** when GitHub is unreachable (the latest tag is discovered via CNB's `-/releases/latest` redirect, still SHA256-verified).
 
 </details>
+
+<p align="center">
+  <img src="docs/generated/demo-cli.svg" alt="FusionBox CLI demo" width="720">
+</p>
 
 Five commands where the difference is noticeable right away:
 
@@ -195,14 +199,15 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.60.0**
+> Current version **v1.61.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`panels cloud-backup` (rclone cloud backup targets) added**: `status` shows rclone and remote names; `push` uploads an archive (temp name -> verify size -> rename, cleanup on failure); `pull` downloads, verifies size and atomically replaces (0600); `list` lists a remote directory; all support `--json`; `compose-backup backup/dbdump --remote <remote:dir>` uploads and verifies size after completion (keeps the local archive and exits non-zero if upload fails)
-- **`panels docker update-check` added**: for running containers (or chosen containers) compares local `RepoDigests` with the registry digest from `docker buildx imagetools`, reporting `current` / `outdated` / `pinned` / `uncheckable` plus a summary, with `--json`; degrades to uncheckable without buildx or network and never changes images or containers
-- The public docs page `docs/guide.html` documents cloud backup and update checks; bilingual README and `release-notes.md` 1.60.0 updated; language packs 3424 -> 3434 keys (+10)
+- **Cloud backup loop closed**: `panels cloud-backup` adds `prune` (keep the newest N files) and `schedule install|status|run|uninstall` (daily backup of all registered Compose projects, default 03:00 / keep 7); `compose-backup restore/dbrestore --from-remote <remote:file>` pulls and size-verifies an archive directly from an rclone remote
+- **`system alerts` certificate expiry and disk trend reminders added**: stores hourly root disk snapshots for 14 days and alerts on 24h growth >= 5 points, 7d growth >= 10 points or certificates with <= 15 days left, scanning `/etc/letsencrypt/live` and Nginx `ssl_certificate`; wired into the `system health-check` scheduled alerts (Telegram / Webhook, 6h cooldown)
+- **Managed app backups integrated**: `market managed backup/restore/dbdump/dbrestore` reuse Compose and logical database backup with `--remote` / `--from-remote`
+- Public docs page embeds the CLI demo image `docs/generated/demo-cli.svg`; bilingual README and `release-notes.md` 1.61.0 updated; language packs 3434 -> 3439 keys (+5)
 
 ---
 
@@ -245,6 +250,7 @@ fusionbox panels docker logs <NAME> --tail 200  # Container logs (last 200 lines
 fusionbox panels docker stats [NAME] [--json]  # Container resource snapshot (--json = NDJSON)
 fusionbox panels docker update-check [--json]  # Compare image digests with the registry (update check)
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone cloud backup targets (status/push/pull/list)
+fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site backup of registered projects (--hour / --keep)
 fusionbox market managed outdated [--json]  # Check managed apps for catalog updates
 fusionbox report --html <FILE>     # Render self-contained HTML health report (- for stdout)
 ```
@@ -315,6 +321,7 @@ fusionbox system tools           # System tools submenu
 fusionbox system reinstall       # One-shot OS reinstall (TTY only, YES gate, irreversible)
 fusionbox system health-check    # Scheduled health check (install/uninstall/status/run)
 fusionbox system audit            # Read-only security baseline audit (--json; 8 checks)
+fusionbox system alerts           # Certificate expiry and disk trend reminders (--json)
 fusionbox system sshkey          # SSH key management
 fusionbox system firewall        # Firewall management
 fusionbox system cron            # Cron job management

@@ -555,6 +555,7 @@ HELP_TEXT = """受管 Compose 备份 / 恢复
   dbrestore <项目名> <归档路径>       从逻辑转储恢复（需 --confirm-db-restore）
   选项: --remote <remote:目录>       backup/dbdump 完成后上传到 rclone remote 目录并校验大小；
                                      上传失败时本地归档保留并返回非零（远端用 cloud-backup 管理）
+        --from-remote <remote:文件>   restore/dbrestore 直接从 rclone remote 拉取归档（与本地路径二选一）
 
 说明: 私有元数据可能包含密钥，错误输出不会打印 Docker 原始内容。
       dbdump 使用数据库原生在线转储（PostgreSQL 快照 / MySQL single-transaction），不停止写入；
@@ -579,25 +580,56 @@ def main(argv=None):
     parser = _ChineseArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('register', 'backup', 'restore', 'dbdump', 'dbrestore'))
     parser.add_argument('project')
-    parser.add_argument('path', help='Compose file for register; archive path otherwise')
+    parser.add_argument('path', nargs='?', help='Compose file for register; archive path otherwise')
     parser.add_argument('--confirm-owned-import', action='store_true')
     parser.add_argument('--confirm-stop-writers', action='store_true')
     parser.add_argument('--confirm-online-dump', action='store_true')
     parser.add_argument('--confirm-db-restore', action='store_true')
     parser.add_argument('--remote', metavar='remote:path', help='Upload backup/dbdump archive to an rclone remote directory')
+    parser.add_argument('--from-remote', metavar='remote:path', help='Restore/dbrestore directly from an rclone remote archive')
     args = parser.parse_args(argv)
+
+    def fail(message):
+        print('参数有误: ' + message, file=sys.stderr)
+        print(HELP_TEXT, file=sys.stderr)
+        raise SystemExit(2)
+
+    if args.action in ('register', 'backup', 'dbdump'):
+        if not args.path:
+            fail('%s 需要路径参数' % args.action)
+        if args.from_remote is not None:
+            fail('--from-remote 仅支持 restore / dbrestore')
+    else:
+        if args.path is None and args.from_remote is None:
+            fail('restore/dbrestore 需要本地归档路径或 --from-remote <remote:文件>')
+        if args.path is not None and args.from_remote is not None:
+            fail('本地归档路径与 --from-remote 不能同时使用')
+        if args.from_remote is not None:
+            try:
+                rb.validate_remote(args.from_remote)
+            except ValueError as error:
+                fail('--from-remote %s' % error)
     if args.remote is not None:
         if args.action not in ('backup', 'dbdump'):
-            print('参数有误: --remote 仅支持 backup / dbdump', file=sys.stderr)
-            print(HELP_TEXT, file=sys.stderr)
-            raise SystemExit(2)
+            fail('--remote 仅支持 backup / dbdump')
         try:
             rb.validate_remote(args.remote, directory=True)
         except ValueError as error:
-            print('参数有误: --remote %s' % error, file=sys.stderr)
-            print(HELP_TEXT, file=sys.stderr)
-            raise SystemExit(2)
+            fail('--remote %s' % error)
     docker_preflight()
+    if args.from_remote is not None:
+        with tempfile.TemporaryDirectory(prefix='.remote-restore-') as stage:
+            local_archive = Path(stage) / 'remote-archive.tar.gz'
+            try:
+                rb.pull_file(args.from_remote, str(local_archive))
+            except rb.RemoteBackupError as error:
+                raise ValueError('Remote download failed: %s' % error) from None
+            print('Remote archive downloaded:', args.from_remote)
+            if args.action == 'restore':
+                operate(args.project, 'restore', str(local_archive), args.confirm_stop_writers)
+            else:
+                operate_db(args.project, 'dbrestore', str(local_archive), args.confirm_db_restore)
+        return
     if args.action == 'register':
         register(args.project, args.path, args.confirm_owned_import)
     elif args.action == 'dbdump':

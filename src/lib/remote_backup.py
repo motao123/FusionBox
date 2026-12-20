@@ -6,18 +6,21 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 
 REMOTE_RE = re.compile(r'^([A-Za-z0-9][A-Za-z0-9_.-]{0,63}):([^\x00-\x1f\x7f\s]{1,1024})$')
-USAGE = ('Usage: fusionbox panels cloud-backup <status|push|pull|list> [args] [--json]\n'
+USAGE = ('Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|schedule> [args] [--json]\n'
          '  status                              Show rclone availability and configured remotes\n'
          '  push <local-file> <remote:path>     Upload one file via temp name, verify size, rename\n'
          '  pull <remote:path> <local-file>     Download to temp file, verify size, atomic replace (0600)\n'
-         '  list <remote:path>                  List a remote directory (names / sizes / times)')
-
+         '  list <remote:path>                  List a remote directory (names / sizes / times)\n'
+         '  prune <remote:dir> --keep N         Keep the newest N files, delete older ones\n'
+         '  schedule install <remote:dir> [--hour H] [--keep N]  Daily backup of all registered Compose projects\n'
+         '  schedule status|run|uninstall       Show / run now / remove the scheduled backup job')
 
 class RemoteBackupError(RuntimeError):
     pass
@@ -207,6 +210,201 @@ def list_remote(remote, timeout=120):
             'entries': entries}
 
 
+def _join_remote(directory, name):
+    base = directory.rstrip('/')
+    if name in ('', '.', '..') or '/' in name:
+        raise ValueError('invalid remote entry name')
+    return validate_remote(base + '/' + name)
+
+
+def prune_remote(remote, keep, timeout=120):
+    spec = validate_remote(remote)
+    if type(keep) is not int or not 1 <= keep <= 1000:
+        raise ValueError('--keep must be an integer between 1 and 1000')
+    data = _json_output(_run(['lsjson', spec], timeout),
+                        'rclone list failed; check remote name, path and rclone config')
+    if not isinstance(data, list):
+        raise RemoteBackupError('unexpected rclone listing output')
+    files = []
+    for item in data:
+        if not isinstance(item, dict) or item.get('IsDir'):
+            continue
+        name = str(item.get('Name') or '')
+        if not name or name in ('.', '..') or '/' in name:
+            continue
+        files.append((str(item.get('ModTime') or ''), name))
+    files.sort(key=lambda pair: (pair[0], pair[1]), reverse=True)
+    kept = [name for _, name in files[:keep]]
+    deleted = []
+    for _, name in files[keep:]:
+        target = _join_remote(spec, name)
+        proc = _run(['deletefile', target], timeout=timeout)
+        if proc.returncode != 0:
+            raise RemoteBackupError('rclone delete failed for %s; remaining old backups kept' % name)
+        deleted.append(name)
+    return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'prune', 'remote': spec,
+            'keep': keep, 'kept': kept, 'deleted': deleted}
+
+
+def _schedule_root():
+    return Path(os.environ.get('FUSION_CLOUD_BACKUP_ROOT', '/'))
+
+
+def _schedule_paths():
+    root = _schedule_root()
+    return {
+        'root': root,
+        'script': root / 'usr/local/bin/fusionbox-cloud-backup',
+        'cron': root / 'etc/cron.d/fusionbox-cloud-backup',
+        'state': root / 'var/lib/fusionbox/cloud-backup-schedule.json',
+        'work': root / 'var/lib/fusionbox/cloud-backup-work',
+        'log': root / 'var/log/fusionbox-cloud-backup.log',
+        'lock': root / 'var/lib/fusionbox/cloud-backup.lock',
+        'registry': root / 'var/lib/fusionbox/compose-projects',
+    }
+
+
+def _atomic_write(path, content, mode):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix='.fbtmp-', dir=str(path.parent))
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            stream.write(content)
+        os.chmod(temp, mode)
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+
+
+def _schedule_script(remote, keep, paths):
+    header = '\n'.join([
+        '#!/bin/bash',
+        'set +x',
+        'REMOTE_DIR=' + shlex.quote(remote),
+        'KEEP=%d' % keep,
+        'WORK_DIR=' + shlex.quote(str(paths['work'])),
+        'LOG=' + shlex.quote(str(paths['log'])),
+        'LOCK=' + shlex.quote(str(paths['lock'])),
+        'REG_DIR=' + shlex.quote(str(paths['registry'])),
+        'FUSION_BIN="${FUSION_BIN:-/usr/local/bin/fusionbox}"',
+        '',
+    ])
+    body = r"""umask 077
+mkdir -p "$WORK_DIR" "$(dirname "$LOG")" "$(dirname "$LOCK")" "$REG_DIR" 2>/dev/null || true
+touch "$LOG" 2>/dev/null
+log_line() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG" 2>/dev/null; }
+log_size=$(stat -c%s "$LOG" 2>/dev/null || echo 0)
+if [[ "$log_size" =~ ^[0-9]+$ ]] && [[ "$log_size" -gt 1048576 ]]; then
+  tail -n 500 "$LOG" > "$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG" 2>/dev/null
+fi
+exec 9>"$LOCK"
+flock -n 9 || exit 0
+[[ -x "$FUSION_BIN" ]] || { log_line "fusionbox binary not executable: $FUSION_BIN"; exit 1; }
+shopt -s nullglob
+found=0
+rc=0
+run_dir=$(mktemp -d "$WORK_DIR/run.XXXXXX") || exit 1
+trap 'rm -rf "$run_dir"' EXIT
+ts=$(date +%Y%m%d-%H%M%S)
+for reg in "$REG_DIR"/*.json; do
+  [[ -f "$reg" ]] || continue
+  project=$(basename "$reg" .json)
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]{0,47}$ ]] || continue
+  found=1
+  archive="$run_dir/$project-$ts.tar.gz"
+  log_line "backup start: $project -> $REMOTE_DIR/$project"
+  if "$FUSION_BIN" panels compose-backup backup "$project" "$archive" --confirm-stop-writers --remote "$REMOTE_DIR/$project" >>"$LOG" 2>&1; then
+    if "$FUSION_BIN" panels cloud-backup prune "$REMOTE_DIR/$project" --keep "$KEEP" --json >>"$LOG" 2>&1; then
+      log_line "backup ok: $project"
+    else
+      log_line "prune failed: $project"
+      rc=1
+    fi
+  else
+    log_line "backup failed: $project"
+    rc=1
+  fi
+  rm -f "$archive"
+done
+(( found )) || log_line "no registered compose projects"
+exit "$rc"
+"""
+    return header + body
+
+
+def schedule_install(remote, hour, keep):
+    spec = validate_remote(remote, directory=True)
+    if type(hour) is not int or not 0 <= hour <= 23:
+        raise ValueError('--hour must be an integer between 0 and 23')
+    if type(keep) is not int or not 1 <= keep <= 1000:
+        raise ValueError('--keep must be an integer between 1 and 1000')
+    paths = _schedule_paths()
+    script = _schedule_script(spec, keep, paths)
+    _atomic_write(paths['script'], script, 0o755)
+    cron = ('# FusionBox scheduled off-site backup (daily backup of all registered Compose projects)\n'
+            'SHELL=/bin/bash\n'
+            'PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n'
+            '0 %d * * * root %s >/dev/null 2>&1\n' % (hour, paths['script']))
+    _atomic_write(paths['cron'], cron, 0o644)
+    state = {'schema_version': 1, 'tool': 'fusionbox', 'remote': spec, 'hour': hour, 'keep': keep,
+             'script': str(paths['script']), 'cron': str(paths['cron'])}
+    _atomic_write(paths['state'], json.dumps(state, ensure_ascii=False, sort_keys=True) + '\n', 0o600)
+    result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'schedule', 'subaction': 'install',
+              'installed': True, 'remote': spec, 'hour': hour, 'keep': keep,
+              'script': str(paths['script']), 'cron': str(paths['cron'])}
+    return result
+
+
+def schedule_status():
+    paths = _schedule_paths()
+    installed = False
+    state = {}
+    try:
+        if paths['state'].is_file():
+            state = json.loads(paths['state'].read_text(encoding='utf-8'))
+            installed = bool(paths['script'].is_file() and paths['cron'].is_file())
+    except (OSError, ValueError):
+        state = {}
+        installed = False
+    return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'schedule', 'subaction': 'status',
+            'installed': installed,
+            'remote': state.get('remote') if installed else None,
+            'hour': state.get('hour') if installed else None,
+            'keep': state.get('keep') if installed else None,
+            'script': str(paths['script']), 'cron': str(paths['cron'])}
+
+
+def schedule_uninstall():
+    paths = _schedule_paths()
+    removed = []
+    for key in ('script', 'cron', 'state'):
+        target = paths[key]
+        if target.exists():
+            try:
+                target.unlink()
+                removed.append(str(target))
+            except OSError:
+                raise RemoteBackupError('failed to remove ' + str(target))
+    return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'schedule', 'subaction': 'uninstall',
+            'installed': False, 'removed': removed}
+
+
+def schedule_run():
+    paths = _schedule_paths()
+    if not paths['script'].is_file():
+        raise RemoteBackupError('schedule not installed; run: fusionbox panels cloud-backup schedule install <remote:dir>')
+    proc = subprocess.run(['bash', str(paths['script'])], capture_output=True, text=True)
+    if proc.stdout:
+        sys.stdout.write(proc.stdout)
+    if proc.stderr:
+        sys.stderr.write(proc.stderr)
+    return proc.returncode
+
+
 def _usage_error(message):
     print('Error: ' + message, file=sys.stderr)
     print(USAGE, file=sys.stderr)
@@ -215,9 +413,11 @@ def _usage_error(message):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='fusionbox panels cloud-backup', add_help=True)
-    parser.add_argument('action', choices=('status', 'push', 'pull', 'list'))
+    parser.add_argument('action', choices=('status', 'push', 'pull', 'list', 'prune', 'schedule'))
     parser.add_argument('args', nargs='*')
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
+    parser.add_argument('--keep', type=int, help='Number of newest files to keep (prune; default 7 for schedule)')
+    parser.add_argument('--hour', type=int, help='Daily hour 0-23 for scheduled backup (default 3)')
     parsed = parser.parse_args(argv)
     try:
         if parsed.action == 'status':
@@ -232,37 +432,89 @@ def main(argv=None):
             else:
                 print('rclone: not installed (configure or install via: fusionbox panels rclone)')
             return 0
-        expected = {'push': 2, 'pull': 2, 'list': 1}[parsed.action]
-        if len(parsed.args) != expected:
-            return _usage_error('%s expects %d argument(s)' % (parsed.action, expected))
-        if parsed.action == 'push':
-            validate_remote(parsed.args[1])
-            result = push_file(parsed.args[0], parsed.args[1])
-            if parsed.json:
-                print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-            else:
-                print('Uploaded and verified: %s -> %s (%d bytes)' % (result['local'], result['remote'], result['size']))
-            return 0
-        if parsed.action == 'pull':
+        if parsed.action == 'schedule':
+            sub = parsed.args[0] if parsed.args else ''
+            if sub == 'install':
+                if len(parsed.args) != 2:
+                    return _usage_error('schedule install expects <remote:dir>')
+                hour = 3 if parsed.hour is None else parsed.hour
+                keep = 7 if parsed.keep is None else parsed.keep
+                validate_remote(parsed.args[1], directory=True)
+                result = schedule_install(parsed.args[1], hour, keep)
+                if parsed.json:
+                    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+                else:
+                    print('Schedule installed: daily at %02d:00 -> %s (keep %d); cron: %s' % (
+                        result['hour'], result['remote'], result['keep'], result['cron']))
+                return 0
+            if len(parsed.args) != 1:
+                return _usage_error('schedule requires exactly one of install|status|run|uninstall')
+            if sub == 'status':
+                result = schedule_status()
+                if parsed.json:
+                    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+                elif result['installed']:
+                    print('Schedule installed: daily at %02d:00 -> %s (keep %d); script: %s' % (
+                        result['hour'], result['remote'], result['keep'], result['script']))
+                else:
+                    print('Schedule not installed.')
+                return 0
+            if sub == 'uninstall':
+                result = schedule_uninstall()
+                if parsed.json:
+                    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+                else:
+                    print('Schedule uninstalled' + (' (' + ', '.join(result['removed']) + ')' if result['removed'] else ''))
+                return 0
+            if sub == 'run':
+                return schedule_run()
+            return _usage_error('schedule subaction must be install|status|run|uninstall')
+        if parsed.action in ('push', 'pull', 'list'):
+            expected = {'push': 2, 'pull': 2, 'list': 1}[parsed.action]
+            if len(parsed.args) != expected:
+                return _usage_error('%s expects %d argument(s)' % (parsed.action, expected))
+            if parsed.action == 'push':
+                validate_remote(parsed.args[1])
+                result = push_file(parsed.args[0], parsed.args[1])
+                if parsed.json:
+                    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+                else:
+                    print('Uploaded and verified: %s -> %s (%d bytes)' % (result['local'], result['remote'], result['size']))
+                return 0
+            if parsed.action == 'pull':
+                validate_remote(parsed.args[0])
+                result = pull_file(parsed.args[0], parsed.args[1])
+                if parsed.json:
+                    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+                else:
+                    print('Downloaded and verified: %s -> %s (%d bytes)' % (result['remote'], result['local'], result['size']))
+                return 0
             validate_remote(parsed.args[0])
-            result = pull_file(parsed.args[0], parsed.args[1])
+            result = list_remote(parsed.args[0])
+            if parsed.json:
+                print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+            elif not result['entries']:
+                print('No entries under ' + result['remote'])
+            else:
+                print('%-12s %-24s %s' % ('SIZE', 'MODIFIED', 'NAME'))
+                for entry in result['entries']:
+                    print('%-12d %-24s %s%s' % (entry['size'], entry['modtime'], entry['name'],
+                                                 '/' if entry['isdir'] else ''))
+            return 0
+        if parsed.action == 'prune':
+            if len(parsed.args) != 1:
+                return _usage_error('prune expects <remote:dir> --keep N')
+            if parsed.keep is None:
+                return _usage_error('prune requires --keep N')
+            validate_remote(parsed.args[0])
+            result = prune_remote(parsed.args[0], parsed.keep)
             if parsed.json:
                 print(json.dumps(result, ensure_ascii=False, sort_keys=True))
             else:
-                print('Downloaded and verified: %s -> %s (%d bytes)' % (result['remote'], result['local'], result['size']))
+                print('Prune ok: kept %d, deleted %d under %s' % (
+                    len(result['kept']), len(result['deleted']), result['remote']))
             return 0
-        validate_remote(parsed.args[0])
-        result = list_remote(parsed.args[0])
-        if parsed.json:
-            print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-        elif not result['entries']:
-            print('No entries under ' + result['remote'])
-        else:
-            print('%-12s %-24s %s' % ('SIZE', 'MODIFIED', 'NAME'))
-            for entry in result['entries']:
-                print('%-12d %-24s %s%s' % (entry['size'], entry['modtime'], entry['name'],
-                                             '/' if entry['isdir'] else ''))
-        return 0
+        return _usage_error('unsupported action')
     except ValueError as error:
         return _usage_error(str(error))
     except RemoteBackupError as error:

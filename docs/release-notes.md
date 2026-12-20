@@ -6,6 +6,22 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.61.0
+
+- **云备份闭环**：`panels cloud-backup` 新增 `prune <remote:目录> --keep N`（按修改时间保留最新 N 份，删除更旧备份）与
+  `schedule install <remote:目录> [--hour H] [--keep N]` / `schedule status|run|uninstall`（每日定时备份全部已注册
+  Compose 项目，含受管应用，上传到 `<remote:目录>/<项目>/` 并自动清理旧备份；默认 3 点 / 保留 7 份）；
+  `panels compose-backup restore` / `dbrestore` 支持 `--from-remote <remote:文件>` 直接从 rclone remote 拉取归档、
+  校验大小后临时落盘并恢复。
+- **新增 `fusionbox system alerts [--json]` 证书到期与磁盘趋势提醒**：记录根分区小时快照（保留 14 天，0600 状态文件），
+  24 小时增长 ≥5 个百分点、7 天增长 ≥10 个百分点或证书剩余 ≤15 天时提醒；扫描 `/etc/letsencrypt/live` 与
+  Nginx `ssl_certificate` 引用证书。已接入 `system health-check` 定时巡检脚本：有提醒时同样触发 Telegram / Webhook
+  通知（6 小时冷却）。
+- **受管应用备份打通**：`fusionbox market managed backup/restore/dbdump/dbrestore` 复用 Compose 备份与数据库逻辑备份，
+  支持 `--remote` / `--from-remote`，按 `fb-market-<应用>` 项目校验归属后执行。
+- 公开文档站新增 CLI 演示图 `docs/generated/demo-cli.svg`；README 双语与 `docs/release-notes.md` 1.61.0 更新；
+  语言包 3434 → 3439 键（+5）。
+
 ## v1.60.0
 
 - **新增 `fusionbox panels cloud-backup` 云备份目标（rclone）**：`status` 查看 rclone 可用性与已配置 remote 名称；

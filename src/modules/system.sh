@@ -18,6 +18,7 @@ system_main() {
     hardening)        _require_python3 "$(L MSG_SYS_1087)" || return 1; system_hardening ;;
     security|sec)     _require_python3 "$(L MSG_SYS_1088)" || return 1; system_security "$@" ;;
     audit|baseline)   _require_python3 "$(L MSG_SYS_2243)" || return 1; system_audit "$@" ;;
+    alerts|reminders) _require_python3 "$(L MSG_SYS_2245)" || return 1; system_alerts "$@" ;;
     ssh-preflight)    system_ssh_preflight "$@" ;;
     ssh-candidate)    _require_python3 "$(L MSG_SYS_1089)" || return 1; system_ssh_candidate "$@" ;;
     sshkey|ssh)       _require_python3 "$(L MSG_SYS_1090)" || return 1; system_sshkey "$@" ;;
@@ -4032,7 +4033,19 @@ line="$(L MSG_SYS_2224 "$ok_n" "$warn_n" "$fail_n")"
 [[ -n "$fail_ids" ]] && line="$line [$fail_ids]"
 log_line "$line"
 
-if [[ "$fail_n" -gt 0 ]]; then
+alert_count=0
+alert_summary=""
+alerts_out=$("$FUSION_BIN" system alerts --json 2>/dev/null)
+if [[ -n "$alerts_out" ]]; then
+  alert_count=$(printf '%s' "$alerts_out" | grep -o '"alert_count": *[0-9]*' | head -1 | sed 's/.*: *//')
+  [[ "$alert_count" =~ ^[0-9]+$ ]] || alert_count=0
+  if [[ "$alert_count" -gt 0 ]]; then
+    alert_summary=$(printf '%s' "$alerts_out" | grep -o '"summary": *"[^"]*"' | head -1 | sed 's/.*"summary": *"//; s/"$//')
+    [[ -n "$alert_summary" ]] && log_line "$alert_summary"
+  fi
+fi
+
+if [[ "$fail_n" -gt 0 || "$alert_count" -gt 0 ]]; then
   LAST_ALERT=0
   [[ -f "$STATE" ]] && . "$STATE" 2>/dev/null
   now=$(date +%s)
@@ -4046,6 +4059,7 @@ if [[ "$fail_n" -gt 0 ]]; then
       host=$(hostname 2>/dev/null || echo unknown)
       note="$(L MSG_SYS_2225 "$host" "$fail_n" "$warn_n" "$ok_n")"
       [[ -n "$fail_ids" ]] && note="$note [$fail_ids]"
+      [[ -n "$alert_summary" ]] && note="$note | $alert_summary"
       sent=0; failed=0
       if [[ -n "$t" && -n "$c" ]]; then
         sent=1; _fb_telegram_send "$t" "$c" "$note" || failed=1
@@ -4073,6 +4087,12 @@ HCEOF
 system_audit() {
   _require_root
   python3 -B "$FUSION_SRC/lib/audit.py" "$@"
+}
+
+# 证书到期与磁盘趋势提醒：system alerts [--json]
+system_alerts() {
+  _require_root
+  python3 -B "$FUSION_SRC/lib/ops_alerts.py" "$@"
 }
 
 system_health_check() {
@@ -5112,6 +5132,7 @@ system_help() {
   msg "$(L MSG_SYS_2143)"
   msg "$(L MSG_SYS_2215)"
   msg "$(L MSG_SYS_2242)"
+  msg "$(L MSG_SYS_2244)"
   msg "$(L MSG_SYS_2144)"
   msg "$(L MSG_SYS_2145)"
   msg "$(L MSG_SYS_2146)"

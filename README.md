@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.60.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.61.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.60.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.61.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -74,6 +74,10 @@ curl -fsSL "https://cnb.cool/code_free/FusionBox/-/releases/download/$tag/SHA256
 安装器在 GitHub 不可达时也会**自动改走该镜像**（最新 tag 由 CNB 的 `-/releases/latest` 重定向发现，仍过 SHA256 校验）。
 
 </details>
+
+<p align="center">
+  <img src="docs/generated/demo-cli.svg" alt="FusionBox CLI demo" width="720">
+</p>
 
 五条能立刻感受到差异的命令：
 
@@ -194,14 +198,15 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.60.0**
+> 当前版本 **v1.61.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `panels cloud-backup`（rclone 云备份目标）**：`status` 查看 rclone 与 remote 名称；`push` 上传归档（临时名 → 校验大小 → 改名，失败自动清理）；`pull` 下载后校验大小并原子落盘（0600）；`list` 列远端目录，均支持 `--json`；`compose-backup backup/dbdump --remote <remote:目录>` 完成后自动上传并校验大小（上传失败保留本地归档并返回非零）
-- **新增 `panels docker update-check`**：对运行中容器（或指定容器）用本地 `RepoDigests` 对比 `docker buildx imagetools` 获取的远端摘要，输出 `current` / `outdated` / `pinned` / `uncheckable` 与汇总，`--json` 机读；无 buildx / 无网络时降级为 uncheckable，不改动镜像或容器
-- 公开文档站 `docs/guide.html` 同步云备份与更新检查；README 双语、`release-notes.md` 1.60.0；语言包 3424 → 3434 键（+10）
+- **云备份闭环**：`panels cloud-backup` 新增 `prune`（保留最新 N 份）与 `schedule install|status|run|uninstall`（每日定时备份全部已注册 Compose 项目并上传，默认 3 点 / 保留 7 份）；`compose-backup restore/dbrestore --from-remote <remote:文件>` 可直接从 rclone remote 拉取归档并校验大小后恢复
+- **新增 `system alerts` 证书到期与磁盘趋势提醒**：记录根分区小时快照（保留 14 天），24h 增长 ≥5 个百分点 / 7 天 ≥10 个百分点或证书剩余 ≤15 天时给出提醒，扫描 `/etc/letsencrypt/live` 与 Nginx `ssl_certificate`；已接入 `system health-check` 定时告警（Telegram / Webhook，6 小时冷却）
+- **受管应用备份打通**：`market managed backup/restore/dbdump/dbrestore` 复用 Compose 备份与数据库逻辑备份，支持 `--remote` / `--from-remote`
+- 文档站新增 CLI 演示图 `docs/generated/demo-cli.svg`；README 双语、`release-notes.md` 1.61.0；语言包 3434 → 3439 键（+5）
 
 ---
 
@@ -244,6 +249,7 @@ fusionbox panels docker logs <NAME> --tail 200  # 容器日志（末尾 200 行�
 fusionbox panels docker stats [NAME] [--json]  # 容器资源快照（--json 为 NDJSON）
 fusionbox panels docker update-check [--json]  # 镜像 digest 对比远程仓库，检测可更新
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone 云备份目标（status/push/pull/list）
+fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备份已注册项目并上传（--hour / --keep）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新
 fusionbox report --html <FILE>     # 生成自包含 HTML 体检报告（- 输出到 stdout）
 ```
@@ -314,6 +320,7 @@ fusionbox system tools           # 系统工具子菜单
 fusionbox system reinstall       # 系统一键重装（仅 TTY，YES 门禁，不可回滚）
 fusionbox system health-check    # 定时健康巡检（install/uninstall/status/run）
 fusionbox system audit            # 安全基线只读审计（--json 机读，8 项检查）
+fusionbox system alerts           # 证书到期与磁盘趋势提醒（--json 机读）
 fusionbox system sshkey          # SSH 密钥管理
 fusionbox system firewall        # 防火墙管理
 fusionbox system cron            # 定时任务管理
