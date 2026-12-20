@@ -11,6 +11,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import uuid
 import urllib.request
 
@@ -19,6 +20,7 @@ import compose_backup as cb
 from backup_jobs import atomic
 import market_domain
 import market_catalog
+import remote_backup as rb
 
 OWNER = 'fusionbox-market-v1'
 RUNTIME_CATALOG = None
@@ -1141,6 +1143,44 @@ def operate(action, app='nginx', port=None, accepted=False, project=None, automa
             print(action.capitalize() + ' completed; healthy; localhost port ' + str(record['market']['port']))
 
 
+def operate_backup(action, app, archive=None, accepted=False, remote=None, from_remote=None):
+    if action not in ('backup', 'restore', 'dbdump', 'dbrestore'):
+        raise ValueError('Unsupported managed backup action')
+    if not accepted:
+        raise ValueError('Explicit --confirm required (backup/restore stop writers; dbdump/dbrestore operate on the database)')
+    if not re.fullmatch('[a-z0-9][a-z0-9-]{0,31}', str(app)):
+        raise ValueError('Unknown managed application: ' + str(app))
+    project = 'fb-market-' + app
+    docker_preflight()
+    with cb.lock(project) as registry:
+        if not registry.is_file():
+            raise ValueError('Managed application not installed: ' + app)
+        load(registry, project)
+    if action == 'backup':
+        cb.operate(project, 'backup', archive, accepted, remote=remote)
+        return
+    if action == 'dbdump':
+        cb.operate_db(project, action, archive, accepted, remote=remote)
+        return
+    if from_remote is not None:
+        with tempfile.TemporaryDirectory(prefix='.remote-restore-') as stage:
+            local_archive = Path(stage) / 'remote-archive.tar.gz'
+            try:
+                rb.pull_file(from_remote, str(local_archive))
+            except rb.RemoteBackupError as error:
+                raise ValueError('Remote download failed: %s' % error) from None
+            print('Remote archive downloaded:', from_remote)
+            if action == 'restore':
+                cb.operate(project, 'restore', str(local_archive), accepted)
+            else:
+                cb.operate_db(project, 'dbrestore', str(local_archive), accepted)
+        return
+    if action == 'restore':
+        cb.operate(project, 'restore', archive, accepted)
+    else:
+        cb.operate_db(project, 'dbrestore', archive, accepted)
+
+
 HELP_TEXT = """受管应用生命周期
 
 用法: fusionbox market managed <操作> [应用] [选项]
@@ -1156,6 +1196,10 @@ HELP_TEXT = """受管应用生命周期
   domain <应用> --domain <域名> --confirm    绑定自有域名（HTTP）
   tls <应用> --cert <证书> --key <私钥> --confirm   使用已有 PEM
   tls-refresh <应用> --confirm    校验并重载已更新的 PEM
+  backup <应用> <归档路径> --confirm [--remote <remote:目录>]    备份受管应用（停止写入；可上传 rclone）
+  restore <应用> <归档路径|--from-remote <remote:文件>> --confirm  恢复受管应用
+  dbdump <应用> <归档路径> --confirm [--remote <remote:目录>]    数据库逻辑转储（可上传 rclone）
+  dbrestore <应用> <归档路径|--from-remote <remote:文件>> --confirm  从逻辑转储恢复
 
 常用选项:
   --port <端口>   首选 localhost 端口
@@ -1163,6 +1207,7 @@ HELP_TEXT = """受管应用生命周期
   --nas-path <路径>  目录模板所需的宿主 NAS 根路径
   --risk-ack <文本>  高权限应用要求的完整确认文本
   --service-image <服务>=<镜像@sha256:...>   多服务应用按服务换镜像（可重复；仅 update）
+  --remote <remote:目录>  --from-remote <remote:文件>   rclone 异地备份上传 / 直接取回（backup/dbdump/restore/dbrestore）
 
 多服务（声明式目录）说明: 只支持 install/status/update/reinstall/uninstall；
 update 不接受改动服务集合、卷、发布端口或网络模式的目录变更（那属于迁移），
@@ -1189,8 +1234,12 @@ def main(argv=None):
         print(HELP_TEXT)
         return
     p = _ChineseArgumentParser(description=__doc__)
-    p.add_argument('action', choices=('catalog', 'install', 'reinstall', 'status', 'update', 'uninstall', 'domain', 'tls', 'tls-refresh', 'outdated'))
+    p.add_argument('action', choices=('catalog', 'install', 'reinstall', 'status', 'update', 'uninstall', 'domain',
+                                      'tls', 'tls-refresh', 'outdated', 'backup', 'restore', 'dbdump', 'dbrestore'))
     p.add_argument('app', nargs='?', default='nginx')
+    p.add_argument('archive', nargs='?', help='Archive path for backup/restore/dbdump/dbrestore')
+    p.add_argument('--remote', metavar='remote:path', help='Upload backup/dbdump archive to an rclone remote directory')
+    p.add_argument('--from-remote', metavar='remote:path', help='Restore/dbrestore directly from an rclone remote archive')
     p.add_argument('--catalog-url', help='HTTPS JSON catalog URL; requires a content or revision pin')
     p.add_argument('--catalog-sha256', help='Expected remote catalog content SHA256')
     p.add_argument('--catalog-revision', help='Expected catalog commit/revision identifier')
@@ -1294,6 +1343,37 @@ def main(argv=None):
         p.error('--domain/--remove-domain apply only to domain')
     if args.action == 'domain' and (args.domain is None) == (not args.remove_domain):
         p.error('Choose exactly one of --domain NAME or --remove-domain')
+    backup_actions = ('backup', 'restore', 'dbdump', 'dbrestore')
+    if args.action in backup_actions:
+        if args.action in ('backup', 'dbdump'):
+            if not args.archive:
+                p.error('%s requires an archive path' % args.action)
+            if args.from_remote is not None:
+                p.error('--from-remote applies only to restore/dbrestore')
+            if args.remote is not None:
+                try:
+                    rb.validate_remote(args.remote, directory=True)
+                except ValueError as error:
+                    p.error('--remote ' + str(error))
+        else:
+            if args.remote is not None:
+                p.error('--remote applies only to backup/dbdump')
+            if (args.archive is None) == (args.from_remote is None):
+                p.error('Choose exactly one of archive path or --from-remote <remote:file>')
+            if args.from_remote is not None:
+                try:
+                    rb.validate_remote(args.from_remote)
+                except ValueError as error:
+                    p.error('--from-remote ' + str(error))
+    else:
+        if args.archive is not None:
+            p.error('archive path applies only to backup/restore/dbdump/dbrestore')
+        if args.remote is not None or args.from_remote is not None:
+            p.error('--remote/--from-remote apply only to backup/restore/dbdump/dbrestore')
+    if args.action in backup_actions:
+        operate_backup(args.action, args.app, args.archive, args.confirm, remote=args.remote,
+                       from_remote=args.from_remote)
+        return
     operate(args.action, args.app, args.port, args.confirm, automatic=args.auto_port, reuse=args.reuse_data,
             domain=None if args.remove_domain else args.domain, listen=args.listen,
             tls={'cert': args.cert, 'key': args.key, 'listen': args.tls_port, 'redirect': not args.no_redirect}

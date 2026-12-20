@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="356" viewBox="0 0 720 356" role="img" aria-labelledby="title desc">
+  <title id="title">FusionBox CLI demo</title>
+  <desc id="desc">Terminal preview of FusionBox doctor, cloud-backup push, docker update-check and system alerts commands.</desc>
+  <rect x="0" y="0" width="720" height="356" rx="14" fill="#0f172a"/>
+  <rect x="1" y="1" width="718" height="354" rx="13" fill="#111c33" stroke="#2b3a55" stroke-width="1"/>
+  <path d="M1 42 H719" stroke="#2b3a55" stroke-width="1"/>
+  <circle cx="24" cy="22" r="5.5" fill="#f87171"/>
+  <circle cx="43" cy="22" r="5.5" fill="#fbbf24"/>
+  <circle cx="62" cy="22" r="5.5" fill="#34d399"/>
+  <text x="360" y="27" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#94a3b8">fusionbox — bash</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#e2e8f0">
+    <text x="24" y="76"><tspan fill="#38bdf8">$</tspan> fusionbox doctor --json</text>
+    <text x="24" y="98" fill="#86efac">{"ok": 10, "warn": 0, "fail": 0}</text>
+    <text x="24" y="132"><tspan fill="#38bdf8">$</tspan> fusionbox panels cloud-backup push /root/app.tar.gz r2:mybucket/fb/</text>
+    <text x="24" y="154" fill="#cbd5e1">Uploaded and verified: r2:mybucket/fb/app.tar.gz (2692 bytes)</text>
+    <text x="24" y="188"><tspan fill="#38bdf8">$</tspan> fusionbox panels docker update-check --json</text>
+    <text x="24" y="210" fill="#e2e8f0">{"summary": {"current": 1, "outdated": 0, "pinned": 0, "uncheckable": 0}}</text>
+    <text x="24" y="244"><tspan fill="#38bdf8">$</tspan> fusionbox system alerts</text>
+    <text x="24" y="266" fill="#93c5fd">root disk: 41.2% used (24h: +0.4 pts, 7d: +1.2 pts) | alerts=0</text>
+    <text x="24" y="304" fill="#64748b">9 modules · 75 market apps · JSON / Prometheus / MCP / Webhook</text>
+    <text x="24" y="326"><tspan fill="#34d399">$</tspan> <tspan fill="#64748b">_</tspan></text>
+  </g>
+</svg>
