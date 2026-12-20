@@ -3478,7 +3478,7 @@ MSG_PROXY_0211="参数错误: %s"
 MSG_PROXY_0212="没有可导出的代理配置"
 MSG_PROXY_0213="写入失败: %s"
 MSG_PROXY_0214="已导出 %s 条节点链接到 %s"
-MSG_SYS_2242="  fusionbox system audit          安全基线只读审计 (--json / --save 保存历史)"
+MSG_SYS_2242="  fusionbox system audit          安全基线只读审计 (--json / --save / --history 查看历史)"
 MSG_SYS_2243="安全基线审计"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
@@ -3507,3 +3507,12 @@ MSG_PROXY_0217="  install    生成/保留访问令牌并安装 fusionbox-sub.se
 MSG_PROXY_0218="  status     查看安装/运行状态；uninstall 卸载并移除令牌；url 打印本地订阅地址"
 MSG_PROXY_0219="说明: 订阅路径 /sub/<令牌>（base64）与 /sub/<令牌>/links（明文）；令牌文件 0600；对外请经防火墙或 HTTPS 反向代理。"
 MSG_PROXY_0220="  fusionbox proxy sub server install|status|uninstall|url  本地订阅 HTTP 服务（令牌鉴权，systemd）"
+
+# ---- v1.63.0 Cloudflare DDNS + audit history ----
+MSG_NET_0288="  fusionbox network ddns <set|show|off|run|install|uninstall|status>  Cloudflare DDNS 定时更新（令牌经 stdin）"
+MSG_NET_0289="用法: fusionbox network ddns <set|show|off|run|install|uninstall|status> [参数]"
+MSG_NET_0290="  set <记录> <zone_id> [--type A|AAAA] [--proxied|--no-proxied] [--token-stdin]   保存 Cloudflare 配置（0600）；show 脱敏显示；off 停用并清理"
+MSG_NET_0291="  run [--ip 地址] [--json]      检测公网 IP 并更新 Cloudflare A/AAAA 记录（仅更新已存在记录）"
+MSG_NET_0292="  install|status|uninstall       安装 / 查看 / 卸载每 5 分钟 cron（/usr/local/bin/fusionbox-ddns-run）"
+MSG_NET_0293="说明: 令牌可用 --token-stdin 或 CF_API_TOKEN 环境变量提供，经 curl --config - stdin 传 Authorization 头且不落进程参数；--ip 可显式指定更新地址。"
+MSG_NET_0294="Cloudflare DDNS"

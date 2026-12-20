@@ -210,12 +210,6 @@ def save_report(report, directory=None, keep=30):
         except OSError:
             pass
         raise
-    def _order(item):
-        match = re.fullmatch(r'audit-(\d{8}-\d{6})(?:-(\d+))?\.json', item.name)
-        if match:
-            return (match.group(1), int(match.group(2) or 0))
-        return (item.name, 0)
-
     files = sorted(directory.glob('audit-*.json'), key=_order)
     if keep > 0 and len(files) > keep:
         for old in files[:-keep]:
@@ -226,12 +220,68 @@ def save_report(report, directory=None, keep=30):
     return str(path)
 
 
+def _order(item):
+    match = re.fullmatch(r'audit-(\d{8}-\d{6})(?:-(\d+))?\.json', item.name)
+    if match:
+        return (match.group(1), int(match.group(2) or 0))
+    return (item.name, 0)
+
+
+def _saved_at(name):
+    match = re.match(r'^audit-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-\d+)?\.json$', name)
+    if not match:
+        return ''
+    return '%s-%s-%sT%s:%s:%sZ' % match.groups()[:6]
+
+
+def load_history(directory=None, limit=10):
+    directory = Path(directory or os.environ.get('FUSION_AUDIT_DIR', '/var/lib/fusionbox/audit'))
+    entries = []
+    if directory.is_dir():
+        files = sorted(directory.glob('audit-*.json'), key=_order, reverse=True)
+        for path in files:
+            if len(entries) >= limit:
+                break
+            try:
+                data = json.loads(path.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            entries.append({'name': path.name, 'path': str(path), 'saved_at': _saved_at(path.name),
+                            'overall': data.get('overall'), 'summary': data.get('summary')})
+    return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'history',
+            'directory': str(directory), 'count': len(entries), 'entries': entries}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
     parser.add_argument('--save', action='store_true',
                         help='Save a timestamped 0600 JSON report under /var/lib/fusionbox/audit (keep newest 30)')
+    parser.add_argument('--history', nargs='?', const=10, type=int, metavar='N',
+                        help='List the newest N saved reports (default 10)')
     args = parser.parse_args(argv)
+    if args.history is not None:
+        if args.save:
+            print('Error: --history and --save cannot be combined', file=sys.stderr)
+            return 2
+        if args.history < 1 or args.history > 1000:
+            print('Error: --history N must be between 1 and 1000', file=sys.stderr)
+            return 2
+        history = load_history(limit=args.history)
+        if args.json:
+            print(json.dumps(history, ensure_ascii=False, sort_keys=True))
+        elif not history['entries']:
+            print('No saved audit reports.')
+        else:
+            for entry in history['entries']:
+                summary = entry.get('summary') or {}
+                print('%s %-4s ok=%s warn=%s fail=%s %s' % (
+                    entry.get('saved_at') or '-', entry.get('overall') or '-',
+                    summary.get('ok', '?'), summary.get('warn', '?'), summary.get('fail', '?'),
+                    entry.get('path')))
+        return 0
     report = evaluate(gather())
     saved = None
     if args.save:

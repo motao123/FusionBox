@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.62.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.63.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.62.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.63.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,15 +199,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.62.0**
+> Current version **v1.63.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`proxy sub server install|status|uninstall|url` local subscription HTTP service added**: token-protected read-only server (default `127.0.0.1:18080`, `--bind` / `--port`); `/sub/<token>` returns a base64 subscription and `/sub/<token>/links` returns plain links; 0600 token file, redacted access logs, systemd unit `fusionbox-sub.service`; binds localhost by default, expose only via firewall or an HTTPS reverse proxy
-- **`system audit --save` audit history export**: saves a timestamped JSON report under `/var/lib/fusionbox/audit/` (directory 0700 / file 0600, keeps the newest 30); `--json` returns `saved_to` and text output prints the `saved:` path
-- **CycloneDX 1.4 SBOM added to release assets**: both GitHub and CNB release pipelines generate `FusionBox-vX.Y.Z.sbom.json` (per-file SHA-256 and size, reproducible) and include it in `SHA256SUMS` and release assets
-- Public docs page documents the subscription service and audit export; bilingual README and `release-notes.md` 1.62.0 updated; language packs 3439 -> 3445 keys (+6)
+- **`fusionbox network ddns` (Cloudflare DDNS) added**: `set` stores a 0600 config (`--type A|AAAA`, `--proxied|--no-proxied`, token via `--token-stdin` or `CF_API_TOKEN`), `show` masks it, `run` (`--ip` / `--json`) detects the public IP and updates an existing A/AAAA record, `install`/`status`/`uninstall` manage a 5-minute cron (flock + log rotation), `off` disables and cleans up; the token is sent to curl via `--config -` stdin Authorization header and never appears in argv
+- **`system audit --history [N] [--json]`**: lists saved audit reports newest first (default 10, with time/overall/ok-warn-fail counts/path); mutually exclusive with `--save`, invalid bounds exit 2
+- Public docs page documents DDNS and audit history; bilingual README and `release-notes.md` 1.63.0 updated; language packs 3445 -> 3452 keys (+7)
 
 ---
 
@@ -251,6 +250,7 @@ fusionbox panels docker stats [NAME] [--json]  # Container resource snapshot (--
 fusionbox panels docker update-check [--json]  # Compare image digests with the registry (update check)
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone cloud backup targets (status/push/pull/list)
 fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site backup of registered projects (--hour / --keep)
+fusionbox network ddns run --json  # Cloudflare DDNS updater (set/show/install/status/off)
 fusionbox market managed outdated [--json]  # Check managed apps for catalog updates
 fusionbox report --html <FILE>     # Render self-contained HTML health report (- for stdout)
 ```
@@ -321,7 +321,7 @@ fusionbox system clean           # System cleanup
 fusionbox system tools           # System tools submenu
 fusionbox system reinstall       # One-shot OS reinstall (TTY only, YES gate, irreversible)
 fusionbox system health-check    # Scheduled health check (install/uninstall/status/run)
-fusionbox system audit            # Read-only security baseline audit (--json; --save keeps history)
+fusionbox system audit            # Read-only security baseline audit (--json; --save/--history)
 fusionbox system alerts           # Certificate expiry and disk trend reminders (--json)
 fusionbox system sshkey          # SSH key management
 fusionbox system firewall        # Firewall management

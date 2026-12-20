@@ -40,6 +40,7 @@ network_main() {
     port|portcheck)   network_port_check "$@" ;;
     bench|benchmark)  network_bench "$@" ;;
     nic|iface)        network_nic "$@" ;;
+    ddns)             network_ddns "$@" ;;
     menu|main)        network_menu ;;
     help|h)           network_help ;;
     *)                _module_unknown_cmd "network" "$cmd" ;;
@@ -645,6 +646,23 @@ network_nic() {
 }
 
 # ---- Help ----
+# Cloudflare DDNS（令牌经 stdin/环境提供，不落命令行；cron 每 5 分钟）
+network_ddns() {
+  _require_root || return $?
+  if [[ $# -eq 0 ]]; then set -- status; fi
+  case "$1" in
+    help|-h|--help)
+      msg "$(L MSG_NET_0289)"
+      msg "$(L MSG_NET_0290)"
+      msg "$(L MSG_NET_0291)"
+      msg "$(L MSG_NET_0292)"
+      msg "$(L MSG_NET_0293)"
+      return 0 ;;
+  esac
+  _require_python3 "$(L MSG_NET_0294)" || return 1
+  python3 -B "$FUSION_SRC/lib/ddns.py" "$@"
+}
+
 network_help() {
   msg_title "$(L MSG_NET_0258)"
   msg ""
@@ -656,6 +674,7 @@ network_help() {
   msg "$(L MSG_NET_0264)"
   msg "$(L MSG_NET_0265)"
   msg "$(L MSG_NET_0266)"
+  msg "$(L MSG_NET_0288)"
   msg ""
   msg "$(L MSG_NET_0267)"
   msg "$(L MSG_NET_0268)"
