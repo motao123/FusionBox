@@ -1,346 +1,416 @@
 {
   "assets": [
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.10.0.tar.gz",
       "tag_name": "v1.10.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.11.1.tar.gz",
       "tag_name": "v1.11.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.12.0.tar.gz",
       "tag_name": "v1.12.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.12.1.tar.gz",
       "tag_name": "v1.12.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.13.0.tar.gz",
       "tag_name": "v1.13.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.14.0.tar.gz",
       "tag_name": "v1.14.0"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.15.0.tar.gz",
       "tag_name": "v1.15.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.16.0.tar.gz",
       "tag_name": "v1.16.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.17.0.tar.gz",
       "tag_name": "v1.17.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.18.0.tar.gz",
       "tag_name": "v1.18.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.19.0.tar.gz",
       "tag_name": "v1.19.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.20.0.tar.gz",
       "tag_name": "v1.20.0"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.21.0.tar.gz",
       "tag_name": "v1.21.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.22.0.tar.gz",
       "tag_name": "v1.22.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.23.0.tar.gz",
       "tag_name": "v1.23.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.24.0.tar.gz",
       "tag_name": "v1.24.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.24.1.tar.gz",
       "tag_name": "v1.24.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.24.2.tar.gz",
       "tag_name": "v1.24.2"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.25.0.tar.gz",
       "tag_name": "v1.25.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.26.0.tar.gz",
       "tag_name": "v1.26.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.27.0.tar.gz",
       "tag_name": "v1.27.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.28.0.tar.gz",
       "tag_name": "v1.28.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.29.0.tar.gz",
       "tag_name": "v1.29.0"
     },
     {
-      "download_count": 2,
+      "download_count": 3,
       "name": "FusionBox-v1.30.0.tar.gz",
       "tag_name": "v1.30.0"
     },
     {
-      "download_count": 3,
+      "download_count": 4,
       "name": "FusionBox-v1.33.0.tar.gz",
       "tag_name": "v1.33.0"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.34.0.tar.gz",
       "tag_name": "v1.34.0"
     },
     {
-      "download_count": 2,
+      "download_count": 3,
       "name": "FusionBox-v1.36.4.tar.gz",
       "tag_name": "v1.36.4"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.36.5.tar.gz",
       "tag_name": "v1.36.5"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.36.6.tar.gz",
       "tag_name": "v1.36.6"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.37.0.tar.gz",
       "tag_name": "v1.37.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.37.1.tar.gz",
       "tag_name": "v1.37.1"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.38.0.tar.gz",
       "tag_name": "v1.38.0"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.39.0.tar.gz",
       "tag_name": "v1.39.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.4.0.tar.gz",
       "tag_name": "v1.4.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.4.1.tar.gz",
       "tag_name": "v1.4.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.4.2.tar.gz",
       "tag_name": "v1.4.2"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.4.3.tar.gz",
       "tag_name": "v1.4.3"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.4.4.tar.gz",
       "tag_name": "v1.4.4"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.40.0.tar.gz",
       "tag_name": "v1.40.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.41.0.tar.gz",
       "tag_name": "v1.41.0"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.42.0.tar.gz",
       "tag_name": "v1.42.0"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.43.0.tar.gz",
       "tag_name": "v1.43.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.43.1.tar.gz",
       "tag_name": "v1.43.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.43.10.tar.gz",
       "tag_name": "v1.43.10"
     },
     {
-      "download_count": 2,
+      "download_count": 3,
       "name": "FusionBox-v1.43.11.tar.gz",
       "tag_name": "v1.43.11"
     },
     {
-      "download_count": 5,
+      "download_count": 6,
       "name": "FusionBox-v1.43.2.tar.gz",
       "tag_name": "v1.43.2"
     },
     {
-      "download_count": 7,
+      "download_count": 8,
       "name": "FusionBox-v1.43.3.tar.gz",
       "tag_name": "v1.43.3"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.43.4.tar.gz",
       "tag_name": "v1.43.4"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.43.5.tar.gz",
       "tag_name": "v1.43.5"
     },
     {
-      "download_count": 4,
+      "download_count": 5,
       "name": "FusionBox-v1.43.6.tar.gz",
       "tag_name": "v1.43.6"
     },
     {
-      "download_count": 4,
+      "download_count": 5,
       "name": "FusionBox-v1.43.7.tar.gz",
       "tag_name": "v1.43.7"
     },
     {
-      "download_count": 2,
+      "download_count": 3,
       "name": "FusionBox-v1.43.8.tar.gz",
       "tag_name": "v1.43.8"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.43.9.tar.gz",
       "tag_name": "v1.43.9"
     },
     {
-      "download_count": 2,
+      "download_count": 3,
       "name": "FusionBox-v1.44.0.tar.gz",
       "tag_name": "v1.44.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.44.1.tar.gz",
       "tag_name": "v1.44.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.44.2.tar.gz",
       "tag_name": "v1.44.2"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.44.3.tar.gz",
       "tag_name": "v1.44.3"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.45.0.tar.gz",
       "tag_name": "v1.45.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.47.0.tar.gz",
       "tag_name": "v1.47.0"
     },
     {
-      "download_count": 0,
+      "download_count": 1,
       "name": "FusionBox-v1.48.0.tar.gz",
       "tag_name": "v1.48.0"
     },
     {
-      "download_count": 8,
+      "download_count": 9,
       "name": "FusionBox-v1.48.1.tar.gz",
       "tag_name": "v1.48.1"
     },
     {
       "download_count": 2,
+      "name": "FusionBox-v1.49.0.tar.gz",
+      "tag_name": "v1.49.0"
+    },
+    {
+      "download_count": 3,
       "name": "FusionBox-v1.5.0.tar.gz",
       "tag_name": "v1.5.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.5.1.tar.gz",
       "tag_name": "v1.5.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
+      "name": "FusionBox-v1.50.0.tar.gz",
+      "tag_name": "v1.50.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.50.1.tar.gz",
+      "tag_name": "v1.50.1"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.51.0.tar.gz",
+      "tag_name": "v1.51.0"
+    },
+    {
+      "download_count": 3,
+      "name": "FusionBox-v1.52.0.tar.gz",
+      "tag_name": "v1.52.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.52.1.tar.gz",
+      "tag_name": "v1.52.1"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.53.0.tar.gz",
+      "tag_name": "v1.53.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.54.0.tar.gz",
+      "tag_name": "v1.54.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.55.0.tar.gz",
+      "tag_name": "v1.55.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.56.0.tar.gz",
+      "tag_name": "v1.56.0"
+    },
+    {
+      "download_count": 3,
+      "name": "FusionBox-v1.57.0.tar.gz",
+      "tag_name": "v1.57.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.58.0.tar.gz",
+      "tag_name": "v1.58.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.59.0.tar.gz",
+      "tag_name": "v1.59.0"
+    },
+    {
+      "download_count": 2,
       "name": "FusionBox-v1.6.0.tar.gz",
       "tag_name": "v1.6.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.6.1.tar.gz",
       "tag_name": "v1.6.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
+      "name": "FusionBox-v1.60.0.tar.gz",
+      "tag_name": "v1.60.0"
+    },
+    {
+      "download_count": 2,
       "name": "FusionBox-v1.7.0.tar.gz",
       "tag_name": "v1.7.0"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.8.1.tar.gz",
       "tag_name": "v1.8.1"
     },
     {
-      "download_count": 1,
+      "download_count": 2,
       "name": "FusionBox-v1.9.0.tar.gz",
       "tag_name": "v1.9.0"
     }
   ],
   "repository": "motao123/FusionBox",
-  "total_downloads": 86
+  "total_downloads": 184
 }
