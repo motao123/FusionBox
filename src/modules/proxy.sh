@@ -991,9 +991,30 @@ proxy_url() {
   msg ""
 }
 
+# 本地订阅 HTTP 服务管理（委托 Python sub_server.py；systemd 单元 fusionbox-sub.service）
+proxy_sub_server() {
+  _require_root || return $?
+  if [[ $# -eq 0 ]]; then set -- status; fi
+  case "$1" in
+    help|-h|--help)
+      msg "$(L MSG_PROXY_0215)"
+      msg "$(L MSG_PROXY_0217)"
+      msg "$(L MSG_PROXY_0218)"
+      msg "$(L MSG_PROXY_0219)"
+      return 0 ;;
+  esac
+  _require_python3 "$(L MSG_PROXY_0216)" || return 1
+  python3 -B "$FUSION_SRC/lib/sub_server.py" "$@"
+}
+
 # 订阅导出：默认 base64 订阅文本（每行一个分享链接）；--links 输出明文。
 # -o FILE 写入 0600 文件；不指定时输出到 stdout（便于重定向/管道）。
 proxy_sub() {
+  if [[ "${1:-}" == "server" ]]; then
+    shift
+    proxy_sub_server "$@"
+    return $?
+  fi
   local mode="b64" out=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -1058,6 +1079,7 @@ proxy_help() {
   msg "$(L MSG_PROXY_0190 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0191 "${F_GREEN}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0210)"
+  msg "$(L MSG_PROXY_0220)"
   msg ""
   msg "$(L MSG_PROXY_0192 "${F_BOLD}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0193 "${F_BOLD}" "${F_RESET}")"

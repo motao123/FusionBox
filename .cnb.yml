@@ -45,7 +45,8 @@
             set -eu
             # 资产名与 install.sh 期望的 FusionBox-$tag.tar.gz 保持一致（tag 含 v 前缀）
             git archive --format=tar.gz --prefix=FusionBox/ -o "FusionBox-${CNB_BRANCH}.tar.gz" HEAD
-            sha256sum "FusionBox-${CNB_BRANCH}.tar.gz" > SHA256SUMS
+            python3 scripts/sbom.py --tarball "FusionBox-${CNB_BRANCH}.tar.gz" --version "${CNB_BRANCH}" --output "FusionBox-${CNB_BRANCH}.sbom.json"
+            sha256sum "FusionBox-${CNB_BRANCH}.tar.gz" "FusionBox-${CNB_BRANCH}.sbom.json" > SHA256SUMS
             cat SHA256SUMS
         # 附件插件按 Tag 查找 Release，找不到就 404；必须先建 Release 再上传附件。
         - name: create-release
@@ -58,6 +59,7 @@
           settings:
             attachments:
               - "FusionBox-*.tar.gz"
+              - "FusionBox-*.sbom.json"
               - "SHA256SUMS"
 
 main:

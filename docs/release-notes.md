@@ -6,6 +6,19 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.62.0
+
+- **新增 `fusionbox proxy sub server install|status|uninstall|url` 本地订阅 HTTP 服务**：令牌保护的只读服务，默认监听
+  `127.0.0.1:18080`（可 `--bind` / `--port`）；`/sub/<令牌>` 输出 base64 订阅文本、`/sub/<令牌>/links` 输出明文链接，
+  仅允许 GET/HEAD，访问日志脱敏不记录令牌；令牌文件 0600，systemd 单元 `fusionbox-sub.service`（重装保留令牌）；
+  默认仅本机监听，对外请配置防火墙或 HTTPS 反向代理。
+- **`fusionbox system audit --save` 审计历史导出**：每次保存时间戳 JSON 报告到 `/var/lib/fusionbox/audit/`
+  （目录 0700 / 文件 0600，保留最新 30 份）；`--json` 输出包含 `saved_to`，文本输出附带 `saved:` 路径。
+- **发行包新增 CycloneDX 1.4 SBOM**：GitHub 与 CNB 的 tag 发布流水线均生成 `FusionBox-vX.Y.Z.sbom.json`
+  （逐文件 SHA-256 与大小、可复现），随 Release 资产发布并列入 `SHA256SUMS`。
+- 公开文档站同步订阅服务与审计导出；README 双语与 `docs/release-notes.md` 1.62.0 更新；
+  语言包 3439 → 3445 键（+6）。
+
 ## v1.61.0
 
 - **云备份闭环**：`panels cloud-backup` 新增 `prune <remote:目录> --keep N`（按修改时间保留最新 N 份，删除更旧备份）与

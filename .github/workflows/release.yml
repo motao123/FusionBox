@@ -117,7 +117,15 @@ jobs:
       - name: Package complete distribution
         run: |
           git archive --format=tar.gz --prefix=FusionBox/ -o FusionBox-${{ steps.version.outputs.tag }}.tar.gz HEAD
-          sha256sum FusionBox-${{ steps.version.outputs.tag }}.tar.gz > SHA256SUMS
+
+      - name: Generate CycloneDX SBOM and checksums
+        run: |
+          set -euo pipefail
+          python3 scripts/sbom.py --tarball "FusionBox-${{ steps.version.outputs.tag }}.tar.gz" \
+            --version "${{ steps.version.outputs.tag }}" \
+            --output "FusionBox-${{ steps.version.outputs.tag }}.sbom.json"
+          sha256sum FusionBox-${{ steps.version.outputs.tag }}.tar.gz \
+            FusionBox-${{ steps.version.outputs.tag }}.sbom.json > SHA256SUMS
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
@@ -147,6 +155,7 @@ jobs:
             install.sh
             version.txt
             FusionBox-*.tar.gz
+            FusionBox-*.sbom.json
             SHA256SUMS
           draft: false
           prerelease: false

@@ -3478,7 +3478,7 @@ MSG_PROXY_0211="Invalid argument: %s"
 MSG_PROXY_0212="No proxy configurations to export"
 MSG_PROXY_0213="Write failed: %s"
 MSG_PROXY_0214="Exported %s node link(s) to %s"
-MSG_SYS_2242="  fusionbox system audit          Read-only security baseline audit (--json)"
+MSG_SYS_2242="  fusionbox system audit          Read-only security baseline audit (--json / --save history)"
 MSG_SYS_2243="Security baseline audit"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
@@ -3499,3 +3499,11 @@ MSG_PANEL_0703="  schedule install <remote:dir> [--hour H] [--keep N]  Daily bac
 MSG_PANEL_0704="  schedule status|run|uninstall      Show / run now / remove the scheduled off-site backup"
 MSG_SYS_2244="  fusionbox system alerts         Certificate expiry and disk trend reminders (--json)"
 MSG_SYS_2245="System alerts"
+
+# ---- v1.62.0 proxy sub server ----
+MSG_PROXY_0215="Usage: fusionbox proxy sub server <install|status|uninstall|url> [--port 18080] [--bind 127.0.0.1]"
+MSG_PROXY_0216="Proxy subscription server"
+MSG_PROXY_0217="  install    Generate/keep the access token and install fusionbox-sub.service (default 127.0.0.1:18080)"
+MSG_PROXY_0218="  status     Show install/run state; uninstall removes the unit and token; url prints the local subscription URL"
+MSG_PROXY_0219="Note: subscription paths are /sub/<token> (base64) and /sub/<token>/links (plain); token file is 0600; expose only via firewall or an HTTPS reverse proxy."
+MSG_PROXY_0220="  fusionbox proxy sub server install|status|uninstall|url  Local subscription HTTP service (token auth, systemd)"
