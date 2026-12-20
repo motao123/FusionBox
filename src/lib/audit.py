@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -209,7 +210,13 @@ def save_report(report, directory=None, keep=30):
         except OSError:
             pass
         raise
-    files = sorted(directory.glob('audit-*.json'))
+    def _order(item):
+        match = re.fullmatch(r'audit-(\d{8}-\d{6})(?:-(\d+))?\.json', item.name)
+        if match:
+            return (match.group(1), int(match.group(2) or 0))
+        return (item.name, 0)
+
+    files = sorted(directory.glob('audit-*.json'), key=_order)
     if keep > 0 and len(files) > keep:
         for old in files[:-keep]:
             try:

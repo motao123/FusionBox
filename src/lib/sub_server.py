@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from urllib.parse import urlsplit
 import urllib.request
@@ -160,25 +161,42 @@ def links_from_conf_dir(conf_dir, ip):
     return links
 
 
-def _detect_ip():
+_IP_CACHE = {'ts': 0.0, 'value': ''}
+_IP_LOCK = threading.Lock()
+IP_CACHE_TTL = 600
+
+
+def _probe_ip():
     binary = shutil.which('curl')
     if binary:
         try:
-            proc = subprocess.run([binary, '-s4', '--connect-timeout', '5', 'ip.sb'],
-                                  capture_output=True, text=True, timeout=8)
+            proc = subprocess.run([binary, '-s4', '--connect-timeout', '3', 'ip.sb'],
+                                  capture_output=True, text=True, timeout=6)
             value = (proc.stdout or '').strip()
             if proc.returncode == 0 and value and len(value) <= 64 and ' ' not in value:
                 return value
         except (OSError, subprocess.TimeoutExpired):
             pass
     try:
-        with urllib.request.urlopen('https://api.ipify.org', timeout=5) as response:
+        with urllib.request.urlopen('https://api.ipify.org', timeout=4) as response:
             value = response.read(64).decode('ascii', 'ignore').strip()
             if value:
                 return value
     except Exception:  # noqa: BLE001
         pass
     return 'YOUR_IP'
+
+
+def _detect_ip():
+    now = time.time()
+    with _IP_LOCK:
+        cached = _IP_CACHE.get('value') or ''
+        if cached and now - _IP_CACHE.get('ts', 0.0) < IP_CACHE_TTL:
+            return cached
+        value = _probe_ip()
+        _IP_CACHE['value'] = value
+        _IP_CACHE['ts'] = now
+        return value
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -193,12 +211,19 @@ class _Handler(BaseHTTPRequestHandler):
         sys.stderr.write('[%s] %s\n' % (self.log_date_time_string(), message))
 
     def _route(self):
-        path = urlsplit(self.path).path
+        try:
+            path = urlsplit(self.path).path
+        except ValueError:
+            return None
         parts = [part for part in path.split('/') if part]
         if len(parts) < 2 or parts[0] != 'sub':
             return None
         token = parts[1]
-        if not hmac.compare_digest(token, self.server.token):
+        try:
+            valid = hmac.compare_digest(token.encode('utf-8', 'ignore'), self.server.token.encode('utf-8'))
+        except (TypeError, UnicodeError):
+            valid = False
+        if not valid:
             return None
         if len(parts) == 2:
             return 'b64'
@@ -339,9 +364,12 @@ def server_install(bind, port):
     _atomic_write(paths['state'], json.dumps(state, sort_keys=True) + '\n', 0o600)
     if _root() == Path('/'):
         _systemctl('daemon-reload')
-        proc = _systemctl('enable', '--now', UNIT_NAME)
+        proc = _systemctl('enable', UNIT_NAME)
         if proc is not None and proc.returncode != 0:
-            raise SubServerError('systemctl enable --now %s failed; check systemctl status %s' % (UNIT_NAME, UNIT_NAME))
+            raise SubServerError('systemctl enable %s failed; check systemctl status %s' % (UNIT_NAME, UNIT_NAME))
+        proc = _systemctl('restart', UNIT_NAME)
+        if proc is not None and proc.returncode != 0:
+            raise SubServerError('systemctl restart %s failed; check systemctl status %s' % (UNIT_NAME, UNIT_NAME))
     active = _active()
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'server', 'subaction': 'install',
             'installed': True, 'active': active, 'bind': bind, 'port': port,
