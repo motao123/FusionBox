@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.52.1-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.53.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -192,14 +192,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.52.1**
+> Current version **v1.53.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **The repository no longer contains `tests/`**: test assets stay only locally and on the verification server (`.gitignore` excludes them, plus `.gitattributes` `export-ignore` as a double lock); the CI `syntax` job is back to static gates only (no more `tests/run_checks.sh`), and release packages never contained tests anyway
-- Features from the previous release (`compose-backup dbdump/dbrestore` logical database backup) are unaffected; no functional change in this release
-- Language pack key count unchanged (3390); README and release notes now match this policy
+- **New `fusionbox metrics`**: Prometheus text metrics (version / CPU / load / memory / root disk / dependencies); `--textfile <path>` writes atomically with mode 0644 for the node_exporter textfile collector, plugging straight into the Prometheus / Grafana / Beszel ecosystem
+- **New `fusionbox mcp`**: read-only MCP stdio server (`initialize` / `tools/list` / `tools/call`) exposing 4 read-only tools to AI agents - `fusionbox_doctor`, `fusionbox_status`, `fusionbox_search`, `fusionbox_market_catalog`
+- **New `fusionbox cluster health [--json]`**: runs `doctor --json` on every registered node and aggregates ok/warn/fail/unreachable plus overall (exit code 0 for ok/warn, 1 for fail/unreachable); language packs 3390 -> 3397 keys (+7)
 
 ---
 
@@ -235,6 +235,9 @@ fusionbox completion bash          # Print bash completion script
 fusionbox status --json             # Machine-readable status snapshot (non-root ok)
 fusionbox market managed catalog --json  # Machine-readable managed catalog
 fusionbox market official installed # Upstream-script install registry
+fusionbox metrics                  # Prometheus text metrics (--textfile for node_exporter)
+fusionbox mcp                      # Read-only MCP stdio server (for AI agents)
+fusionbox cluster health --json    # Aggregate health check across nodes
 ```
 
 </details>

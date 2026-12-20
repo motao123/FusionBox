@@ -3436,3 +3436,12 @@ MSG_SYS_2229="Failed to install the scheduled health check"
 MSG_PANEL_0689="  %sdbdump%s   <project name> <archive path>        Logical database dump (postgres/mysql/mariadb, requires --confirm-online-dump)"
 MSG_PANEL_0690="  %sdbrestore%s <project name> <archive path>       Restore from logical dump (requires --confirm-db-restore)"
 MSG_PANEL_0691="  Note: dbdump uses the database's native online dump (PostgreSQL snapshot / MySQL single-transaction) without stopping writers; dbrestore overwrites matching objects and requires the database service to be running."
+
+# ---- v1.53.0 metrics / mcp / cluster health ----
+MSG_MAIN_0125="  %smetrics%s          Prometheus text metrics (--textfile for node_exporter)"
+MSG_MAIN_0126="  %smcp%s              Read-only MCP stdio server (for AI agents: doctor/status/search)"
+MSG_METRICS_0001="Usage: fusionbox metrics [--textfile <path>]"
+MSG_METRICS_0002="Invalid argument: %s"
+MSG_METRICS_0003="Failed to write metrics file: %s"
+MSG_MCP_0001="Usage: fusionbox mcp (read-only stdio MCP server: doctor / status / search / market catalog)"
+MSG_CL_0538="  fusionbox cluster health    Aggregate health check across nodes (--json)"

@@ -13,6 +13,7 @@ cluster_main() {
     node-exec)        cluster_session exec "$@" ;;
     migrate-key)      cluster_session migrate-key "$@" ;;
     list|ls)          cluster_list "$@" ;;
+    health|doctor)    cluster_health "$@" ;;
     exec|run)         cluster_exec "$@" ;;
     task|tasks)       cluster_task "$@" ;;
     sync)             cluster_sync "$@" ;;
@@ -99,6 +100,13 @@ cluster_list() {
     msg "$(L MSG_CL_0280)"
   fi
   pause
+}
+
+# 多机健康巡检汇总：对 nodes.conf 里每个节点跑 `fusionbox doctor --json`（只读）。
+# 退出码：0 = 全部 ok/warn；1 = 有 fail 或 unreachable。
+cluster_health() {
+  _require_root
+  python3 -B "$FUSION_SRC/lib/cluster_health.py" --directory "$CLUSTER_DIR" "$@"
 }
 
 cluster_exec() {
@@ -1072,6 +1080,7 @@ cluster_help() {
   msg "$(L MSG_CL_0498 "${F_BOLD}" "${F_RESET}")"
   msg "$(L MSG_CL_0499)"
   msg "$(L MSG_CL_0500)"
+  msg "$(L MSG_CL_0538)"
   msg "$(L MSG_CL_0501)"
   msg "$(L MSG_CL_0502)"
   msg "$(L MSG_CL_0503)"

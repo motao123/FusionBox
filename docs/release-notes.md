@@ -6,6 +6,19 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.53.0
+
+- **新增 `fusionbox metrics`**：Prometheus 文本格式的指标输出（版本、CPU 核数、1 分钟负载、内存总量/可用、
+  根分区总量/已用/可用、4 项依赖是否安装），只读、非 root 可跑。`--textfile <路径>` 把指标原子写入 0644
+  文件，可直接交给 node_exporter 的 textfile collector，接入 Prometheus / Grafana / Beszel 等。
+- **新增 `fusionbox mcp`**：只读 MCP（Model Context Protocol）stdio 服务器，供支持 MCP 的 AI 客户端/Agent
+  调用 FusionBox。实现 `initialize` / `tools/list` / `tools/call`，提供 4 个只读工具：
+  `fusionbox_doctor`、`fusionbox_status`、`fusionbox_search`、`fusionbox_market_catalog`；不接受写操作。
+- **新增 `fusionbox cluster health [--json]`**：对 `cluster` 登记的每个节点远程执行 `doctor --json`，汇总
+  ok / warn / fail / unreachable 与 overall；退出码 0（全部 ok/warn）、1（有 fail 或不可达）。可选
+  `--identity <key>` 指定专用密钥、`--timeout <秒>` 控制单节点超时。
+- 语言包 3390 → 3397 键（+7）。
+
 ## v1.52.1
 
 - **仓库不再包含 `tests/`**：测试资产只保留在本地与验证服务器（`.gitignore` 排除，`.gitattributes`
