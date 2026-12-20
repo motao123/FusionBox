@@ -3516,3 +3516,12 @@ MSG_NET_0291="  run [--ip ADDRESS] [--json]      Detect public IP and update an 
 MSG_NET_0292="  install|status|uninstall       Install / show / remove the 5-minute cron (/usr/local/bin/fusionbox-ddns-run)"
 MSG_NET_0293="Note: provide the token with --token-stdin or CF_API_TOKEN; it is sent to curl via stdin config (Authorization header), never in argv; --ip overrides detection."
 MSG_NET_0294="Cloudflare DDNS"
+
+# ---- v1.64.0 proxy user multi-user/quota ----
+MSG_PROXY_0221="  fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule>  Multi-user / usage stats / quota (Xray stats)"
+MSG_PROXY_0222="Usage: fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule> [args] [--json]"
+MSG_PROXY_0223="  list [node] | add <node> <user> [--quota-gb N] | del <node> <user> | link <node> <user>   User management (vless/vmess/trojan; default protected)"
+MSG_PROXY_0224="  usage [node] [--json] | quota <node> <user> <GB|off> | disable/enable <node> <user> | reset <node> <user>   Usage/quota/state/reset"
+MSG_PROXY_0225="  enforce [--json] | schedule install|status|uninstall   Disable over-quota users (internal rc 3 rebuilds/restarts); optional 5-minute cron"
+MSG_PROXY_0226="Note: users are written to node configs with email tags; the xray backend injects 127.0.0.1:10085 API/stats; usage = base + live Xray counters with snapshots before restart; config changes are validated and the service restarted."
+MSG_PROXY_0227="Proxy multi-user and quota"

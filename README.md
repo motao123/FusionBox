@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.63.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.64.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.63.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.64.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -198,14 +198,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.63.0**
+> 当前版本 **v1.64.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox network ddns`（Cloudflare DDNS）**：`set` 保存 0600 配置（`--type A|AAAA`、`--proxied|--no-proxied`，令牌经 `--token-stdin` 或 `CF_API_TOKEN`），`show` 脱敏显示，`run`（`--ip` / `--json`）检测公网 IP 并仅更新已存在 A/AAAA 记录，`install`/`status`/`uninstall` 管理每 5 分钟 cron（flock + 日志轮转），`off` 停用清理；令牌只经 curl 的 `--config -` stdin Authorization 头传递，不出现在进程参数
-- **`system audit --history [N] [--json]`**：按时间倒序列出已保存的审计历史（默认 10 条，含时间/overall/ok-warn-fail 统计/路径）；与 `--save` 互斥、参数越界 rc=2
-- 公开文档站同步 DDNS 与审计历史；README 双语、`release-notes.md` 1.63.0；语言包 3445 → 3452 键（+7）
+- **新增 `fusionbox proxy user` 多用户与流量配额**：`list` / `add`（`--quota-gb N`）/ `del` / `link` 管理 vless/vmess/trojan 节点用户（默认用户受保护；配置文件与 metadata 0600 原子写，用户带 email 标签）；xray 后端重建 `config.json` 自动注入 127.0.0.1:10085 API/StatsService 与 user 统计策略
+- **Xray 统计与配额闭环**：`usage [--json]` 合并基线字节 + 实时 `user>>>email>>>` 计数并按配额标记 exceeded；`quota <GB|off>` / `disable` / `enable` / `reset`；`enforce` 将超配额用户移除客户端并禁用（基线快照保留用量，内部 rc=3 触发重建校验与重启）；`schedule install|status|uninstall` 管理每 5 分钟配额 cron；重启前自动快照实时用量；`--json` 机读输出
+- 公开文档站同步多用户与配额；README 双语、`release-notes.md` 1.64.0；语言包 3452 → 3459 键（+7）
 
 ---
 
@@ -281,6 +281,7 @@ fusionbox proxy status           # 查看代理状态（含 233boy sing-box 实�
 fusionbox proxy url <名称>       # 生成分享链接
 fusionbox proxy sub              # 导出订阅（默认 base64；--links 明文；-o 写 0600 文件）
 fusionbox proxy sub server install  # 本地订阅 HTTP 服务（令牌鉴权，systemd）
+fusionbox proxy user add <NODE> <USER> --quota-gb 10  # 多用户与流量配额（usage/enforce/schedule）
 fusionbox proxy del <名称>       # 删除配置
 fusionbox proxy bbr              # 启用 BBR 加速
 ```

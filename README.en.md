@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.63.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.64.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.63.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.64.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,14 +199,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.63.0**
+> Current version **v1.64.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`fusionbox network ddns` (Cloudflare DDNS) added**: `set` stores a 0600 config (`--type A|AAAA`, `--proxied|--no-proxied`, token via `--token-stdin` or `CF_API_TOKEN`), `show` masks it, `run` (`--ip` / `--json`) detects the public IP and updates an existing A/AAAA record, `install`/`status`/`uninstall` manage a 5-minute cron (flock + log rotation), `off` disables and cleans up; the token is sent to curl via `--config -` stdin Authorization header and never appears in argv
-- **`system audit --history [N] [--json]`**: lists saved audit reports newest first (default 10, with time/overall/ok-warn-fail counts/path); mutually exclusive with `--save`, invalid bounds exit 2
-- Public docs page documents DDNS and audit history; bilingual README and `release-notes.md` 1.63.0 updated; language packs 3445 -> 3452 keys (+7)
+- **`fusionbox proxy user` multi-user and quota added**: `list` / `add` (`--quota-gb N`) / `del` / `link` manage vless/vmess/trojan node users (default user protected; 0600 atomic config + metadata, email-tagged clients); the xray backend now injects 127.0.0.1:10085 API/StatsService and per-user stats policy into rebuilt `config.json`
+- **Xray stats and quota loop**: `usage [--json]` merges base bytes with live `user>>>email>>>` counters and flags exceeded quotas; `quota <GB|off>` / `disable` / `enable` / `reset`; `enforce` removes and disables over-quota clients (usage snapshotted into base, internal rc=3 triggers config validation and restart); `schedule install|status|uninstall` manages a 5-minute quota cron; live usage is snapshotted before restarts; all with `--json`
+- Public docs page documents multi-user and quota; bilingual README and `release-notes.md` 1.64.0 updated; language packs 3452 -> 3459 keys (+7)
 
 ---
 
@@ -282,6 +282,7 @@ fusionbox proxy status           # Show proxy status (incl. 233boy sing-box inst
 fusionbox proxy url <name>       # Generate a share link
 fusionbox proxy sub              # Export a subscription (default: base64; --links: plain; -o: 0600 file)
 fusionbox proxy sub server install  # Local subscription HTTP service (token auth, systemd)
+fusionbox proxy user add <NODE> <USER> --quota-gb 10  # Multi-user & quota (usage/enforce/schedule)
 fusionbox proxy del <name>       # Delete a config
 fusionbox proxy bbr              # Enable BBR acceleration
 ```
