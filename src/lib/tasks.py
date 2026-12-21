@@ -10,7 +10,7 @@ import time
 
 USAGE = 'Usage: fusionbox system tasks [--json] [--lines N]'
 MAX_LINES = 200
-FAIL_RE = re.compile(r'(failed|failure|fatal|error|失败|异常|无法|denied|refused)', re.I)
+FAIL_RE = re.compile(r'(failed|failure|fatal|error|失败|异常|无法|denied|refused|not executable)', re.I)
 TASKS = (
     {'id': 'health-check', 'name': 'Health check (doctor)',
      'script': 'usr/local/bin/fusionbox-health-check', 'cron': 'etc/cron.d/fusionbox-health',
@@ -196,22 +196,32 @@ def _ddns_state(state_path, log_path):
 
 def _cloud_backup_state(log_path):
     tail = _tail(log_path, 200)
-    for line in reversed(tail):
+    last_rc_index = None
+    last_rc_line = ''
+    last_rc = None
+    for idx, line in enumerate(tail):
         match = re.search(r'run finished rc=(\d+)', line)
         if match:
-            code = int(match.group(1))
-            if code != 0:
-                failure = ''
-                for earlier in reversed(tail):
-                    if re.search(r'(backup failed|include backup failed|prune failed)', earlier):
-                        failure = earlier
-                        break
-                detail = failure or line
-                return 'failed', _clip(detail), None
-            for earlier in reversed(tail):
-                if re.search(r'(backup ok|include backup ok|no registered compose projects)', earlier):
-                    return 'ok', _clip(earlier), None
-            return 'ok', _clip(line), None
+            last_rc_index = idx
+            last_rc_line = line
+            last_rc = int(match.group(1))
+    if last_rc_index is not None:
+        newer = tail[last_rc_index + 1:]
+        if newer:
+            last_line = newer[-1]
+            status = _classify(last_line)
+            return ('failed' if status == 'failed' else 'unknown'), _clip(last_line), None
+        if last_rc != 0:
+            failure = ''
+            for earlier in reversed(tail[:last_rc_index]):
+                if re.search(r'(backup failed|include backup failed|prune failed|not executable)', earlier):
+                    failure = earlier
+                    break
+            return 'failed', _clip(failure or last_rc_line), None
+        for earlier in reversed(tail[:last_rc_index]):
+            if re.search(r'(backup ok|include backup ok|no registered compose projects)', earlier):
+                return 'ok', _clip(earlier), None
+        return 'ok', _clip(last_rc_line), None
     for line in reversed(tail):
         if re.search(r'(backup ok|backup failed|include backup ok|include backup failed|prune failed|'
                      r'no registered compose projects)', line):

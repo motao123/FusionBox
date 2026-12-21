@@ -421,12 +421,12 @@ if [[ "$log_size" =~ ^[0-9]+$ ]] && [[ "$log_size" -gt 1048576 ]]; then
 fi
 exec 9>"$LOCK"
 flock -n 9 || exit 0
-[[ -x "$FUSION_BIN" ]] || { log_line "fusionbox binary not executable: $FUSION_BIN"; exit 1; }
+[[ -x "$FUSION_BIN" ]] || { log_line "fusionbox binary not executable: $FUSION_BIN"; log_line "run finished rc=1"; exit 1; }
 shopt -s nullglob
 found=0
 found_include=0
 rc=0
-run_dir=$(mktemp -d "$WORK_DIR/run.XXXXXX") || exit 1
+run_dir=$(mktemp -d "$WORK_DIR/run.XXXXXX") || { log_line "failed to create work directory"; log_line "run finished rc=1"; exit 1; }
 trap 'rm -rf "$run_dir"' EXIT
 ts=$(date +%Y%m%d-%H%M%S)
 for reg in "$REG_DIR"/*.json; do
