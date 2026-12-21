@@ -15,6 +15,8 @@ import time
 from decimal import Decimal
 from pathlib import Path
 
+import ops_notify
+
 NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$')
 USAGE = 'Usage: fusionbox panels docker update-check [CONTAINER ...] [--json] [--timeout SECONDS]'
 
@@ -198,7 +200,7 @@ def _detail(item):
 
 
 USAGE_AUTO = ('Usage: fusionbox panels docker auto-update [CONTAINER ...] [--dry-run] [--json] '
-              '[--timeout SECONDS] [--health-timeout SECONDS]')
+              '[--timeout SECONDS] [--health-timeout SECONDS] [--no-notify]')
 USAGE_SCHEDULE = 'Usage: fusionbox panels docker auto-update schedule <install|status|uninstall> [--hour H] [--json]'
 
 
@@ -830,7 +832,7 @@ def _process_entry(entry, base, dry_run, health_timeout):
     return dict(base, status='rolled_back', reason=failure)
 
 
-def auto_update(targets=(), dry_run=False, timeout=30, health_timeout=60):
+def auto_update(targets=(), dry_run=False, timeout=30, health_timeout=60, notify=True):
     lock = None
     try:
         if not dry_run:
@@ -860,7 +862,24 @@ def auto_update(targets=(), dry_run=False, timeout=30, health_timeout=60):
         summary['total'] = len(results)
         payload = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'auto-update',
                    'dry_run': bool(dry_run), 'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-                   'results': results, 'summary': summary}
+                   'results': results, 'summary': summary, 'notify': None}
+        if notify and not dry_run and (summary['failed'] or summary['rolled_back']):
+            try:
+                bad = [item for item in results if item['status'] in ('rolled_back', 'failed')]
+                lines = []
+                for item in bad[:10]:
+                    reason = str(item.get('reason') or '')
+                    if len(reason) > 160:
+                        reason = reason[:157] + '...'
+                    lines.append('%s [%s]: %s' % (item['container'], item['status'], reason))
+                if len(bad) > 10:
+                    lines.append('... and %d more' % (len(bad) - 10))
+                body = ('summary: updated=%d rolled_back=%d failed=%d skipped=%d\n' % (
+                    summary['updated'], summary['rolled_back'], summary['failed'], summary['skipped'])
+                ) + '\n'.join(lines)
+                payload['notify'] = ops_notify.notify_event('Docker auto-update needs attention', body)
+            except Exception:  # noqa: BLE001 - notification failure never aborts the update report
+                payload['notify'] = None
         state_file = None
         if not dry_run:
             try:
@@ -1027,6 +1046,8 @@ def _auto_main(argv):
     parser.add_argument('--timeout', type=int, default=30, help='Registry query timeout in seconds (default: 30)')
     parser.add_argument('--health-timeout', type=int, default=60,
                         help='Health check timeout in seconds (default: 60)')
+    parser.add_argument('--no-notify', action='store_true',
+                        help='Do not send Webhook/Telegram notifications on rollback/failure')
     args = parser.parse_args(argv)
     if args.timeout < 1 or args.timeout > 600:
         print('Invalid --timeout value (1-600)', file=sys.stderr)
@@ -1038,7 +1059,7 @@ def _auto_main(argv):
         return 2
     try:
         report = auto_update(args.containers, dry_run=args.dry_run, timeout=args.timeout,
-                             health_timeout=args.health_timeout)
+                             health_timeout=args.health_timeout, notify=not args.no_notify)
     except UsageError as error:
         print('Error: ' + str(error), file=sys.stderr)
         print(USAGE_AUTO, file=sys.stderr)

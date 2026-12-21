@@ -3552,3 +3552,10 @@ MSG_PROXY_0231="--qr/--png cannot be combined with -o/--output"
 # ---- v1.68.0 cloud-backup arbitrary paths ----
 MSG_PANEL_0712="  push-path <local-file|dir> <remote:dir>  Archive as tar.gz and upload (arbitrary file/dir backup)"
 MSG_PANEL_0713="Note: push-path archives keep modes and symlinks; the 0600 temp archive is size-verified before rename. schedule --include accepts repeated absolute paths and stores them under <remote>/_includes/<label>/ pruned by --keep; use a private/encrypted remote for sensitive files."
+
+# ---- v1.72.0 scheduled task overview + notify send ----
+MSG_SYS_2246="  fusionbox system tasks          Scheduled task status and log overview (--json / --lines N)"
+MSG_SYS_2247="Scheduled task overview"
+MSG_SYS_2248="Usage: fusionbox system tasks [--json] [--lines N] (list installed state, schedule expression, latest status and log tails of FusionBox scheduled tasks; --lines 0-200, default 5)"
+MSG_SYS_2249="  fusionbox system notify send --title TITLE TEXT  Send one notification through the configured Webhook/Telegram (--stdin reads body from standard input)"
+MSG_SYS_2250="System notification"

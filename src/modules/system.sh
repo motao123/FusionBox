@@ -19,6 +19,9 @@ system_main() {
     security|sec)     _require_python3 "$(L MSG_SYS_1088)" || return 1; system_security "$@" ;;
     audit|baseline)   _require_python3 "$(L MSG_SYS_2243)" || return 1; system_audit "$@" ;;
     alerts|reminders) _require_python3 "$(L MSG_SYS_2245)" || return 1; system_alerts "$@" ;;
+    tasks|scheduled|schedules)
+      _require_python3 "$(L MSG_SYS_2247)" || return 1
+      system_tasks "$@" ;;
     ssh-preflight)    system_ssh_preflight "$@" ;;
     ssh-candidate)    _require_python3 "$(L MSG_SYS_1089)" || return 1; system_ssh_candidate "$@" ;;
     sshkey|ssh)       _require_python3 "$(L MSG_SYS_1090)" || return 1; system_sshkey "$@" ;;
@@ -3720,6 +3723,7 @@ system_notify_webhook() {
       ;;
     help|-h|--help)
       msg "$(L MSG_SYS_2236)"
+      msg "$(L MSG_SYS_2249)"
       ;;
     *)
       msg_err "$(L MSG_SYS_2237 "$action")"; return 2 ;;
@@ -3856,6 +3860,14 @@ system_notify() {
   if [[ -n "${1:-}" ]]; then
     case "$1" in
       webhook) shift; system_notify_webhook "$@" ;;
+      send)
+        shift
+        _require_python3 "$(L MSG_SYS_2250)" || return 1
+        python3 -B "$FUSION_SRC/lib/ops_notify.py" send "$@" ;;
+      help|-h|--help)
+        msg "$(L MSG_SYS_2236)"
+        msg "$(L MSG_SYS_2249)"
+        return 0 ;;
       *) _module_unknown_cmd "system notify" "$1" ;;
     esac
     return $?
@@ -4093,6 +4105,15 @@ system_audit() {
 system_alerts() {
   _require_root
   python3 -B "$FUSION_SRC/lib/ops_alerts.py" "$@"
+}
+
+# 定时任务状态与日志概览：system tasks [--json] [--lines N]
+system_tasks() {
+  _require_root
+  case "${1:-}" in
+    help|-h|--help) msg "$(L MSG_SYS_2248)"; return 0 ;;
+  esac
+  python3 -B "$FUSION_SRC/lib/tasks.py" "$@"
 }
 
 system_health_check() {
@@ -5133,6 +5154,7 @@ system_help() {
   msg "$(L MSG_SYS_2215)"
   msg "$(L MSG_SYS_2242)"
   msg "$(L MSG_SYS_2244)"
+  msg "$(L MSG_SYS_2246)"
   msg "$(L MSG_SYS_2144)"
   msg "$(L MSG_SYS_2145)"
   msg "$(L MSG_SYS_2146)"

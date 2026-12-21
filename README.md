@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.71.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.72.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.71.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.72.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -202,14 +202,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.71.0**
+> 当前版本 **v1.72.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **公开路线图与社区入口**：新增根目录 `ROADMAP.md`（近期优先、明确不做与安全边界、参与方式）；开启 GitHub Discussions 用于问答/想法/经验分享，README、用户指南、贡献指南与 Issue 模板同步补充入口链接
-- **新增终端演示图** `docs/generated/demo-market.svg`：展示受管应用安装/状态、任意路径云备份与代理订阅二维码命令示例，双语 README 与 `docs/guide.html` 同步展示
-- 公开文档站同步路线图与社区入口；README 双语、`release-notes.md` 1.71.0；语言包 3478 键不变
+- **统一通知联动**：新增共享通知分发器（读取既有 `/etc/fusionbox/notify.conf`，支持 Webhook 飞书/钉钉/企微/ntfy/通用与 Telegram）——`panels docker auto-update` 回滚或失败时通知（`--no-notify` 可关闭）、`proxy user enforce` 禁用超配额用户时通知、`cloud-backup schedule` 定时失败时经 `system notify send` 通知；`system notify send` 支持手动发送（`--stdin` / `--json`）
+- **新增 `fusionbox system tasks [--json] [--lines N]`**：汇总健康巡检、资源告警、流量守护、云备份、代理配额、Docker 自动更新、DDNS、CF 守护、自更新、rsync 与动态发现的 `/etc/cron.d/fusionbox-*` 任务，显示安装状态、计划表达式、最近状态/时间与日志末尾
+- 公开文档站同步通知与任务概览；README 双语、`release-notes.md` 1.72.0；语言包 3478 → 3483 键（+5）
 
 ---
 
@@ -332,6 +332,7 @@ fusionbox system reinstall       # 系统一键重装（仅 TTY，YES 门禁，�
 fusionbox system health-check    # 定时健康巡检（install/uninstall/status/run）
 fusionbox system audit            # 安全基线只读审计（--json；--save/--history 审计历史）
 fusionbox system alerts           # 证书到期与磁盘趋势提醒（--json 机读）
+fusionbox system tasks --json     # 定时任务状态与日志概览（--lines N 显示日志末尾）
 fusionbox system sshkey          # SSH 密钥管理
 fusionbox system firewall        # 防火墙管理
 fusionbox system cron            # 定时任务管理
