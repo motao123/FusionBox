@@ -9,6 +9,7 @@ import re
 import secrets
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -274,13 +275,39 @@ def validate_backup_path(path):
     if not os.path.isabs(path):
         raise ValueError('backup path must be absolute: ' + path)
     norm = os.path.normpath(path)
+    while len(norm) > 1 and norm.startswith('//'):
+        norm = norm[1:]
     if norm == '/':
         raise ValueError('refusing to archive the filesystem root')
     if os.path.islink(norm):
         raise ValueError('backup path must not be a symlink: ' + norm)
     if not os.path.exists(norm):
         raise RemoteBackupError('backup path not found: ' + norm)
+    resolved = os.path.realpath(norm)
+    if resolved == '/' or os.path.dirname(resolved) == resolved:
+        raise ValueError('refusing to archive the filesystem root')
+    if not (os.path.isfile(norm) or os.path.isdir(norm)):
+        raise ValueError('backup path must be a regular file or directory: ' + norm)
     return norm
+
+
+def _add_tree(archive, path, arcname, counters):
+    if os.path.islink(path) or not os.path.isdir(path):
+        archive.add(path, arcname=arcname, recursive=False)
+        return
+    archive.add(path, arcname=arcname, recursive=False)
+    with os.scandir(path) as iterator:
+        entries = sorted(iterator, key=lambda entry: entry.name)
+    for entry in entries:
+        child_arc = arcname + '/' + entry.name
+        mode = entry.stat(follow_symlinks=False).st_mode
+        if stat.S_ISSOCK(mode):
+            counters['skipped'] += 1
+            continue
+        if entry.is_dir(follow_symlinks=False):
+            _add_tree(archive, entry.path, child_arc, counters)
+        else:
+            archive.add(entry.path, arcname=child_arc, recursive=False)
 
 
 def push_path(local_path, remote_dir, timeout=3600):
@@ -293,9 +320,10 @@ def push_path(local_path, remote_dir, timeout=3600):
         archive_path = os.path.join(tmpdir, archive_name)
         fd = os.open(archive_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         os.close(fd)
+        counters = {'skipped': 0}
         try:
             with tarfile.open(archive_path, 'w:gz') as archive:
-                archive.add(source, arcname=base)
+                _add_tree(archive, source, base, counters)
             entries = 0
             files = 0
             with tarfile.open(archive_path, 'r:gz') as archive:
@@ -303,7 +331,7 @@ def push_path(local_path, remote_dir, timeout=3600):
                     entries += 1
                     if member.isfile():
                         files += 1
-        except (tarfile.TarError, OSError) as error:
+        except (tarfile.TarError, OSError, ValueError) as error:
             raise RemoteBackupError('failed to create backup archive: %s' % error)
         digest = hashlib.sha256()
         with open(archive_path, 'rb') as stream:
@@ -315,7 +343,7 @@ def push_path(local_path, remote_dir, timeout=3600):
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'push-path',
             'source': source, 'label': label, 'archive': archive_name, 'remote': target,
             'size': size, 'sha256': digest.hexdigest(), 'files': files, 'entries': entries,
-            'verified': True}
+            'skipped': counters['skipped'], 'verified': True}
 
 
 def _normalize_includes(includes):
@@ -421,8 +449,8 @@ for reg in "$REG_DIR"/*.json; do
   fi
   rm -f "$archive"
 done
-(( found || found_include )) || log_line "no registered compose projects"
-__INCLUDE_BLOCK__exit "$rc"
+__INCLUDE_BLOCK__(( found || found_include )) || log_line "no registered compose projects"
+exit "$rc"
 """
     include_block = ''
     if includes:
