@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.65.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.66.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.65.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.66.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -198,13 +198,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.65.0**
+> 当前版本 **v1.66.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox network tunnel cloudflared install|status|uninstall`（Cloudflare Tunnel 一键安装）**：默认从 GitHub latest 下载 cloudflared（amd64/arm64）并校验 Release SHA-256 摘要，支持 `--binary` 本地二进制与复用已有 cloudflared；令牌经 `--token-stdin` / `CLOUDFLARED_TOKEN` / TTY 隐藏输入写入 `/etc/cloudflared/token.env`（0600，目录 0700），由 systemd `EnvironmentFile` 注入（unit/命令行/输出均不泄露）；单元 `fusionbox-cloudflared.service`；`status` 仅显示掩码令牌，`uninstall` 停用并清理 unit/token/状态与受管二进制
-- 公开文档站同步 Cloudflare Tunnel；README 双语、`release-notes.md` 1.65.0；语言包 3459 → 3465 键（+6）
+- **新增 `fusionbox panels docker auto-update`（镜像自动更新 + 健康检查 + 失败回滚）**：仅更新 `update-check` 判定 `outdated` 的运行中容器——拉取新镜像后保留旧容器并按原配置重建（端口/挂载/网络别名/重启策略/资源限制/健康检查；环境变量经 0600 `--env-file` 传入，不用 `--env` argv）；有 HEALTHCHECK 等 `healthy`，否则观察稳定运行，成功后删除旧容器；失败自动删除新容器、改回并重启旧容器；`--dry-run` 预演、`--json` 机读、运行锁防并发、结果写入 `/var/lib/fusionbox/docker-autoupdate/last.json`（0600），有回滚/失败时退出码 1
+- **`fusionbox panels docker auto-update schedule install|status|uninstall`**：每日定时自动更新（cron.d，默认 04:00，`--hour` 可调），脚本带 flock 锁与日志轮转（`/var/log/fusionbox-docker-autoupdate.log`）
+- 公开文档站同步 Docker 自动更新；README 双语、`release-notes.md` 1.66.0；语言包 3465 → 3472 键（+7）
 
 ---
 
@@ -246,6 +247,7 @@ fusionbox cluster health --json    # 多机健康巡检汇总
 fusionbox panels docker logs <NAME> --tail 200  # 容器日志（末尾 200 行）
 fusionbox panels docker stats [NAME] [--json]  # 容器资源快照（--json 为 NDJSON）
 fusionbox panels docker update-check [--json]  # 镜像 digest 对比远程仓库，检测可更新
+fusionbox panels docker auto-update [--dry-run] [--json]  # 自动更新过期镜像（健康检查失败自动回滚，schedule 定时）
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone 云备份目标（status/push/pull/list）
 fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备份已注册项目并上传（--hour / --keep）
 fusionbox network ddns run --json  # Cloudflare DDNS 更新（set/show/install/status/off）

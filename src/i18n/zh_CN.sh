@@ -3533,3 +3533,12 @@ MSG_NET_0297="  install [--token-stdin] [--binary <路径>] [--json]  安装/更
 MSG_NET_0298="  status [--json] | uninstall [--json]  查看状态（令牌掩码）/ 停用并清理单元、令牌与受管二进制"
 MSG_NET_0299="说明: 令牌写入 /etc/cloudflared/token.env（0600），由 systemd EnvironmentFile 注入，不出现在 unit 或命令行；已有 cloudflared 二进制默认复用。"
 MSG_NET_0300="Cloudflare Tunnel"
+
+# ---- v1.66.0 docker auto-update ----
+MSG_PANEL_0705="  fusionbox panels docker auto-update [容器...] [--dry-run] [--json]  自动更新过期镜像，健康检查失败自动回滚"
+MSG_PANEL_0706="  fusionbox panels docker auto-update schedule <install|status|uninstall> [--hour H]  每日定时自动更新（默认 04:00）"
+MSG_PANEL_0707="用法: fusionbox panels docker auto-update [容器...] [--dry-run] [--json] [--timeout N] [--health-timeout N]"
+MSG_PANEL_0708="  --dry-run 只列出将更新的容器，不执行拉取/重建；--json 机读输出；--timeout 仓库查询超时（默认 30s，1-600）；--health-timeout 新容器健康检查超时（默认 60s，1-600）"
+MSG_PANEL_0709="  流程: 仅处理 update-check 判定为 outdated 的运行中容器：拉取新镜像 → 保留旧容器并按原配置重建（环境变量经 0600 env-file 传入，不进 argv）→ 健康检查（有 HEALTHCHECK 等 healthy，否则观察稳定运行）→ 成功删除旧容器，失败自动回滚并重启旧容器；有回滚或失败时退出码为 1"
+MSG_PANEL_0710="  schedule install [--hour H]|status|uninstall [--json]  每日定时自动更新（cron.d，默认 04:00）；日志 /var/log/fusionbox-docker-autoupdate.log"
+MSG_PANEL_0711="Docker 自动更新"

@@ -6,6 +6,21 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.66.0
+
+- **新增 `fusionbox panels docker auto-update`（镜像自动更新 + 健康检查 + 失败回滚）**：仅处理
+  `update-check` 判定为 `outdated` 的运行中容器——拉取新镜像后保留旧容器，用原配置重建
+  （`docker create` 参数还原端口/挂载/网络与别名/重启策略/资源限制/健康检查等；环境变量经 0600
+  `--env-file` 传入，不出现在 argv）；启动后等待 HEALTHCHECK 变 `healthy`（无健康检查则观察稳定运行），
+  成功删除旧容器；失败（unhealthy/退出/超时/create/start/network 失败）自动删除新容器、改回并重启
+  旧容器，回滚失败明确报告；`--dry-run` 预演、`--json` 机读、运行锁防并发、结果状态写入
+  `/var/lib/fusionbox/docker-autoupdate/last.json`（0600），有回滚或失败时退出码为 1。
+- **新增 `fusionbox panels docker auto-update schedule install|status|uninstall`**：每日定时自动更新
+  （cron.d，默认 04:00，`--hour 0-23` 可调），脚本带 flock 锁与 1MiB 日志轮转，日志
+  `/var/log/fusionbox-docker-autoupdate.log`。
+- 文档：README 双语补充 `auto-update` 速查命令与说明，`docs/guide.html` 增加「Docker 镜像自动更新
+  与失败回滚」小节。
+
 ## v1.65.0
 
 - **新增 `fusionbox network tunnel cloudflared install|status|uninstall`（Cloudflare Tunnel 一键安装）**：

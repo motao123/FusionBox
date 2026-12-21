@@ -3533,3 +3533,12 @@ MSG_NET_0297="  install [--token-stdin] [--binary PATH] [--json]  Install/update
 MSG_NET_0298="  status [--json] | uninstall [--json]  Show status (masked token) / stop and remove unit, token and managed binary"
 MSG_NET_0299="Note: the token is written to /etc/cloudflared/token.env (0600) and injected via systemd EnvironmentFile, never in the unit or argv; an existing cloudflared binary is reused."
 MSG_NET_0300="Cloudflare Tunnel"
+
+# ---- v1.66.0 docker auto-update ----
+MSG_PANEL_0705="  fusionbox panels docker auto-update [CONTAINER...] [--dry-run] [--json]  Update outdated images with health checks and automatic rollback"
+MSG_PANEL_0706="  fusionbox panels docker auto-update schedule <install|status|uninstall> [--hour H]  Daily scheduled auto-update (default 04:00)"
+MSG_PANEL_0707="Usage: fusionbox panels docker auto-update [CONTAINER...] [--dry-run] [--json] [--timeout N] [--health-timeout N]"
+MSG_PANEL_0708="  --dry-run list containers that would be updated without changes; --json machine-readable output; --timeout registry query timeout (default 30s, 1-600); --health-timeout new container health timeout (default 60s, 1-600)"
+MSG_PANEL_0709="  Flow: only outdated running containers are updated: pull new image -> keep old container and recreate with the original configuration (env passed via 0600 env-file, never argv) -> health check (wait for healthy when HEALTHCHECK exists, otherwise stable running) -> remove old container on success, roll back and restart the old container on failure; exit code 1 when any container rolled back or failed"
+MSG_PANEL_0710="  schedule install [--hour H]|status|uninstall [--json]  Daily scheduled update (cron.d, default 04:00); log /var/log/fusionbox-docker-autoupdate.log"
+MSG_PANEL_0711="Docker auto-update"

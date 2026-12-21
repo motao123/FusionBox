@@ -124,6 +124,20 @@ panels_docker() {
       _require_python3 "$(L MSG_PANEL_0701)" || return 1
       python3 -B "$FUSION_SRC/lib/docker_update.py" "$@"
       ;;
+    auto-update|autoupdate|update-all)
+      shift
+      case "${1:-}" in
+        help|-h|--help)
+          msg "$(L MSG_PANEL_0707)"
+          msg "$(L MSG_PANEL_0708)"
+          msg "$(L MSG_PANEL_0709)"
+          msg "$(L MSG_PANEL_0710)"
+          return 0 ;;
+      esac
+      _require_root || return 1
+      _require_python3 "$(L MSG_PANEL_0711)" || return 1
+      python3 -B "$FUSION_SRC/lib/docker_update.py" auto-update "$@"
+      ;;
     images)       panels_docker_images ;;
     prune)        panels_docker_prune ;;
     compose|up)   panels_docker_compose "$@" ;;
@@ -1715,6 +1729,8 @@ panels_help() {
   msg "$(L MSG_PANEL_0664)"
   msg "$(L MSG_PANEL_0665)"
   msg "$(L MSG_PANEL_0693)"
+  msg "$(L MSG_PANEL_0705)"
+  msg "$(L MSG_PANEL_0706)"
   msg "$(L MSG_PANEL_0666)"
   msg "$(L MSG_PANEL_0667)"
   msg "$(L MSG_PANEL_0668)"
