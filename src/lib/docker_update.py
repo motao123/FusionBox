@@ -453,6 +453,7 @@ def _build_plan(meta, image_healthcheck=None):
         for item in ipam.get('LinkLocalIPs') or []:
             if item:
                 add('--link-local-ip', str(item))
+    if mode not in ('host', 'none'):
         mac = str(config.get('MacAddress') or '')
         if mac:
             add('--mac-address', mac)
