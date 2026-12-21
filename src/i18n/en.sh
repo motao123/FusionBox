@@ -3525,3 +3525,11 @@ MSG_PROXY_0224="  usage [node] [--json] | quota <node> <user> <GB|off> | disable
 MSG_PROXY_0225="  enforce [--json] | schedule install|status|uninstall   Disable over-quota users (internal rc 3 rebuilds/restarts); optional 5-minute cron"
 MSG_PROXY_0226="Note: users are written to node configs with email tags; the xray backend injects 127.0.0.1:10085 API/stats; usage = base + live Xray counters with snapshots before restart; config changes are validated and the service restarted."
 MSG_PROXY_0227="Proxy multi-user and quota"
+
+# ---- v1.65.0 Cloudflare Tunnel ----
+MSG_NET_0295="  fusionbox network tunnel cloudflared install|status|uninstall  Cloudflare Tunnel one-click install (token via stdin)"
+MSG_NET_0296="Usage: fusionbox network tunnel [cloudflared] <install|status|uninstall> [--token-stdin] [--binary PATH] [--json]"
+MSG_NET_0297="  install [--token-stdin] [--binary PATH] [--json]  Install/update Cloudflare Tunnel (downloads cloudflared and verifies SHA-256; token also via CLOUDFLARED_TOKEN)"
+MSG_NET_0298="  status [--json] | uninstall [--json]  Show status (masked token) / stop and remove unit, token and managed binary"
+MSG_NET_0299="Note: the token is written to /etc/cloudflared/token.env (0600) and injected via systemd EnvironmentFile, never in the unit or argv; an existing cloudflared binary is reused."
+MSG_NET_0300="Cloudflare Tunnel"

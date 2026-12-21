@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.64.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.65.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.64.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.65.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -198,14 +198,13 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.64.0**
+> 当前版本 **v1.65.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox proxy user` 多用户与流量配额**：`list` / `add`（`--quota-gb N`）/ `del` / `link` 管理 vless/vmess/trojan 节点用户（默认用户受保护；配置文件与 metadata 0600 原子写，用户带 email 标签）；xray 后端重建 `config.json` 自动注入 127.0.0.1:10085 API/StatsService 与 user 统计策略
-- **Xray 统计与配额闭环**：`usage [--json]` 合并基线字节 + 实时 `user>>>email>>>` 计数并按配额标记 exceeded；`quota <GB|off>` / `disable` / `enable` / `reset`；`enforce` 将超配额用户移除客户端并禁用（基线快照保留用量，内部 rc=3 触发重建校验与重启）；`schedule install|status|uninstall` 管理每 5 分钟配额 cron；重启前自动快照实时用量；`--json` 机读输出
-- 公开文档站同步多用户与配额；README 双语、`release-notes.md` 1.64.0；语言包 3452 → 3459 键（+7）
+- **新增 `fusionbox network tunnel cloudflared install|status|uninstall`（Cloudflare Tunnel 一键安装）**：默认从 GitHub latest 下载 cloudflared（amd64/arm64）并校验 Release SHA-256 摘要，支持 `--binary` 本地二进制与复用已有 cloudflared；令牌经 `--token-stdin` / `CLOUDFLARED_TOKEN` / TTY 隐藏输入写入 `/etc/cloudflared/token.env`（0600，目录 0700），由 systemd `EnvironmentFile` 注入（unit/命令行/输出均不泄露）；单元 `fusionbox-cloudflared.service`；`status` 仅显示掩码令牌，`uninstall` 停用并清理 unit/token/状态与受管二进制
+- 公开文档站同步 Cloudflare Tunnel；README 双语、`release-notes.md` 1.65.0；语言包 3459 → 3465 键（+6）
 
 ---
 
@@ -250,6 +249,7 @@ fusionbox panels docker update-check [--json]  # 镜像 digest 对比远程仓�
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone 云备份目标（status/push/pull/list）
 fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备份已注册项目并上传（--hour / --keep）
 fusionbox network ddns run --json  # Cloudflare DDNS 更新（set/show/install/status/off）
+fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel 一键安装（systemd）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新
 fusionbox report --html <FILE>     # 生成自包含 HTML 体检报告（- 输出到 stdout）
 ```

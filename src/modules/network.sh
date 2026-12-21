@@ -41,6 +41,7 @@ network_main() {
     bench|benchmark)  network_bench "$@" ;;
     nic|iface)        network_nic "$@" ;;
     ddns)             network_ddns "$@" ;;
+    tunnel|cloudflared) network_tunnel "$@" ;;
     menu|main)        network_menu ;;
     help|h)           network_help ;;
     *)                _module_unknown_cmd "network" "$cmd" ;;
@@ -663,6 +664,28 @@ network_ddns() {
   python3 -B "$FUSION_SRC/lib/ddns.py" "$@"
 }
 
+# Cloudflare Tunnel 一键安装（cloudflared + systemd，令牌经 stdin/env）
+network_tunnel() {
+  _require_root || return $?
+  if [[ $# -eq 0 ]]; then set -- status; fi
+  if [[ "$1" == "cloudflared" || "$1" == "cf" ]]; then
+    shift
+    if [[ $# -eq 0 ]]; then set -- status; fi
+  fi
+  case "$1" in
+    help|-h|--help)
+      msg "$(L MSG_NET_0296)"
+      msg "$(L MSG_NET_0297)"
+      msg "$(L MSG_NET_0298)"
+      msg "$(L MSG_NET_0299)"
+      return 0 ;;
+    install|status|uninstall) ;;
+    *) msg_err "$(L MSG_NET_0296)"; return 2 ;;
+  esac
+  _require_python3 "$(L MSG_NET_0300)" || return 1
+  python3 -B "$FUSION_SRC/lib/tunnel.py" "$@"
+}
+
 network_help() {
   msg_title "$(L MSG_NET_0258)"
   msg ""
@@ -675,6 +698,7 @@ network_help() {
   msg "$(L MSG_NET_0265)"
   msg "$(L MSG_NET_0266)"
   msg "$(L MSG_NET_0288)"
+  msg "$(L MSG_NET_0295)"
   msg ""
   msg "$(L MSG_NET_0267)"
   msg "$(L MSG_NET_0268)"
