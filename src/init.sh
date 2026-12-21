@@ -1,7 +1,7 @@
 # FusionBox Initialization
 # Loaded by fusion.sh on startup
 
-export FUSION_VER="1.66.0"
+export FUSION_VER="1.67.0"
 export FUSION_CODENAME="FusionBox"
 
 # Source common library

@@ -6,6 +6,17 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.67.0
+
+- **新增代理分享链接/订阅二维码（`--qr`）**：`fusionbox proxy url <节点> --qr`、`fusionbox proxy sub --qr`、
+  `fusionbox proxy user link <节点> <用户> --qr`、`fusionbox proxy sub server url --qr` 均支持
+  `--qr [--ascii] [--png <文件>]`；终端默认以 ANSI 白底黑码半块显示，`--ascii` 输出纯 ASCII，`--png`
+  另存 0600 PNG；待编码内容经标准输入传入，不进入进程参数；内置纯 stdlib 编码器自动选择最小版本（1-40）
+  与最优掩码，ECC M 最多 2331 字节，超限时明确报错；`proxy sub --qr` 与 `-o` 互斥；`proxy sub server url`
+  新增 `--links` 用于选择明文订阅地址。
+- 文档：README 双语补充 `proxy url --qr` 速查命令与说明，`docs/guide.html` 增加「分享链接与订阅二维码」
+  小节。
+
 ## v1.66.0
 
 - **新增 `fusionbox panels docker auto-update`（镜像自动更新 + 健康检查 + 失败回滚）**：仅处理

@@ -13,6 +13,8 @@ import tempfile
 import time
 import uuid
 
+import qr_code
+
 NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$')
 SUPPORTED = ('vless', 'vmess', 'trojan')
 STATS_API = '127.0.0.1:10085'
@@ -444,7 +446,7 @@ def cmd_del(paths, args, json_output):
     return 0
 
 
-def cmd_link(paths, args, json_output):
+def cmd_link(paths, args, json_output, qr_active=False, ascii_mode=False, png=None):
     if len(args) != 2:
         raise ValueError('link expects <node> <name>')
     name = args[1]
@@ -460,10 +462,23 @@ def cmd_link(paths, args, json_output):
     uri = _user_uri(inbound['protocol'], inbound, client, _detect_ip())
     result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'proxy-users', 'subaction': 'link',
               'node': path.stem, 'user': name, 'link': uri}
+    qr_result = None
+    if qr_active:
+        try:
+            qr_result, qr_data = qr_code.build_qr(uri, ascii_mode=ascii_mode, png=png)
+        except qr_code.QrTooLongError as error:
+            raise UserError(str(error))
+        except (OSError, ValueError) as error:
+            raise UserError('failed to write PNG: ' + str(error))
+        result['qr'] = qr_data
     if json_output:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     else:
         print(uri)
+        if qr_result is not None:
+            print(qr_code.render_terminal(qr_result['matrix'], ascii_mode=ascii_mode))
+            if png:
+                print('QR PNG saved: ' + png)
     return 0
 
 
@@ -809,10 +824,16 @@ def main(argv=None):
                                            'schedule'))
     parser.add_argument('args', nargs='*')
     parser.add_argument('--quota-gb', default=None, help='Quota in GB for add')
+    parser.add_argument('--qr', action='store_true', help='Render the link as a QR code (link)')
+    parser.add_argument('--ascii', action='store_true', help='Render QR with ASCII characters (implies --qr)')
+    parser.add_argument('--png', default=None, help='Also save QR PNG to FILE (0600, implies --qr)')
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
     parsed = parser.parse_args(argv)
     paths = _paths()
+    qr_active = parsed.qr or parsed.ascii or parsed.png is not None
     try:
+        if parsed.action != 'link' and qr_active:
+            raise ValueError('--qr/--ascii/--png apply only to link')
         if parsed.action == 'list':
             return cmd_list(paths, parsed.args, parsed.json)
         if parsed.action == 'add':
@@ -820,7 +841,7 @@ def main(argv=None):
         if parsed.action == 'del':
             return cmd_del(paths, parsed.args, parsed.json)
         if parsed.action == 'link':
-            return cmd_link(paths, parsed.args, parsed.json)
+            return cmd_link(paths, parsed.args, parsed.json, qr_active, parsed.ascii, parsed.png)
         if parsed.action == 'usage':
             return cmd_usage(paths, parsed.args, parsed.json)
         if parsed.action == 'quota':

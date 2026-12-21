@@ -3244,7 +3244,7 @@ MSG_PROXY_0187="  %sfusionbox proxy restart%s        重启代理服务"
 MSG_PROXY_0188="  %sfusionbox proxy status%s         查看代理状态"
 MSG_PROXY_0189="  %sfusionbox proxy log%s            查看日志"
 MSG_PROXY_0190="  %sfusionbox proxy bbr%s            启用 BBR 加速"
-MSG_PROXY_0191="  %sfusionbox proxy url <名称>%s     生成分享链接"
+MSG_PROXY_0191="  %sfusionbox proxy url <名称> [--qr]%s  生成分享链接（--qr 显示终端二维码）"
 MSG_PROXY_0192="  %s支持的后端:%s Xray-core、v2ray-core、233boy/sing-box（推荐）、Clash.Meta"
 MSG_PROXY_0193="  %s支持的协议:%s VLESS(含Reality)、VMess、Trojan、Hysteria2、TUIC、Shadowsocks、SOCKS5"
 MSG_PROXY_0194="  %ssing-box:%s   fusionbox proxy sb     # 233boy 脚本管理（自动 REALITY）"
@@ -3473,7 +3473,7 @@ MSG_INST_0038="版本号无效: %s（示例: v1.57.0）"
 MSG_INST_0039="版本校验失败：期望 %s，实际 %s"
 
 # ---- v1.59.0 proxy sub / system audit ----
-MSG_PROXY_0210="用法: fusionbox proxy sub [-o <文件>] [--links]（默认输出 base64 订阅；--links 输出明文分享链接）"
+MSG_PROXY_0210="用法: fusionbox proxy sub [-o <文件>] [--links] [--qr [--ascii] [--png <文件>]]（默认 base64 订阅；--links 明文；--qr 终端二维码）"
 MSG_PROXY_0211="参数错误: %s"
 MSG_PROXY_0212="没有可导出的代理配置"
 MSG_PROXY_0213="写入失败: %s"
@@ -3501,10 +3501,10 @@ MSG_SYS_2244="  fusionbox system alerts         证书到期与磁盘趋势提�
 MSG_SYS_2245="系统提醒"
 
 # ---- v1.62.0 proxy sub server ----
-MSG_PROXY_0215="用法: fusionbox proxy sub server <install|status|uninstall|url> [--port 18080] [--bind 127.0.0.1]"
+MSG_PROXY_0215="用法: fusionbox proxy sub server <install|status|uninstall|url> [--port 18080] [--bind 127.0.0.1] [--qr]"
 MSG_PROXY_0216="代理订阅服务"
 MSG_PROXY_0217="  install    生成/保留访问令牌并安装 fusionbox-sub.service（默认 127.0.0.1:18080）"
-MSG_PROXY_0218="  status     查看安装/运行状态；uninstall 卸载并移除令牌；url 打印本地订阅地址"
+MSG_PROXY_0218="  status     查看安装/运行状态；uninstall 卸载并移除令牌；url [--links] [--qr [--ascii] [--png <文件>]] 打印本地订阅地址/二维码"
 MSG_PROXY_0219="说明: 订阅路径 /sub/<令牌>（base64）与 /sub/<令牌>/links（明文）；令牌文件 0600；对外请经防火墙或 HTTPS 反向代理。"
 MSG_PROXY_0220="  fusionbox proxy sub server install|status|uninstall|url  本地订阅 HTTP 服务（令牌鉴权，systemd）"
 
@@ -3520,7 +3520,7 @@ MSG_NET_0294="Cloudflare DDNS"
 # ---- v1.64.0 proxy user 多用户/配额 ----
 MSG_PROXY_0221="  fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule>  多用户 / 流量统计 / 配额（Xray stats）"
 MSG_PROXY_0222="用法: fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule> [参数] [--json]"
-MSG_PROXY_0223="  list [节点] | add <节点> <用户> [--quota-gb N] | del <节点> <用户> | link <节点> <用户>   用户管理（vless/vmess/trojan；默认用户不可删）"
+MSG_PROXY_0223="  list [节点] | add <节点> <用户> [--quota-gb N] | del <节点> <用户> | link <节点> <用户> [--qr [--ascii] [--png 文件]]   用户管理（vless/vmess/trojan；默认用户不可删）"
 MSG_PROXY_0224="  usage [节点] [--json] | quota <节点> <用户> <GB|off> | disable/enable <节点> <用户> | reset <节点> <用户>   统计/配额/启停/清零"
 MSG_PROXY_0225="  enforce [--json] | schedule install|status|uninstall   检查超配额并禁用（退出码内部 3 触发重建重启）；可选每 5 分钟 cron"
 MSG_PROXY_0226="说明: 用户写入节点配置并带 email 标签；xray 后端自动注入 127.0.0.1:10085 API/stats；配额统计 = 基线字节 + 当前 Xray 计数，重启前自动快照；修改配置会校验并重启服务。"
@@ -3542,3 +3542,9 @@ MSG_PANEL_0708="  --dry-run 只列出将更新的容器，不执行拉取/重建
 MSG_PANEL_0709="  流程: 仅处理 update-check 判定为 outdated 的运行中容器：拉取新镜像 → 保留旧容器并按原配置重建（环境变量经 0600 env-file 传入，不进 argv）→ 健康检查（有 HEALTHCHECK 等 healthy，否则观察稳定运行）→ 成功删除旧容器，失败自动回滚并重启旧容器；有回滚或失败时退出码为 1"
 MSG_PANEL_0710="  schedule install [--hour H]|status|uninstall [--json]  每日定时自动更新（cron.d，默认 04:00）；日志 /var/log/fusionbox-docker-autoupdate.log"
 MSG_PANEL_0711="Docker 自动更新"
+
+# ---- v1.67.0 QR code support ----
+MSG_PROXY_0228="  --qr 显示终端二维码（--ascii 纯 ASCII；--png <文件> 另存 PNG，0600）：proxy url/sub/user link/server url 均支持"
+MSG_PROXY_0229="二维码 PNG 已保存: %s"
+MSG_PROXY_0230="代理二维码"
+MSG_PROXY_0231="--qr/--png 不能与 -o/--output 同时使用"

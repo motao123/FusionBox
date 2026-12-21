@@ -1023,7 +1023,26 @@ _proxy_share_uri() {
 }
 
 proxy_url() {
-  local name="$1"
+  local name="" qr=0 ascii=0 png=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --qr) qr=1 ;;
+      --ascii) ascii=1; qr=1 ;;
+      --png)
+        shift || true
+        [[ -n "${1:-}" ]] || { msg_err "$(L MSG_PROXY_0211 "--png")"; return 2; }
+        png="$1"; qr=1 ;;
+      -h|--help|help)
+        msg "$(L MSG_PROXY_0191 "${F_GREEN}" "${F_RESET}")"
+        msg "$(L MSG_PROXY_0228)"
+        return 0 ;;
+      -*) msg_err "$(L MSG_PROXY_0211 "$1")"; return 2 ;;
+      *)
+        [[ -z "$name" ]] || { msg_err "$(L MSG_PROXY_0211 "$1")"; return 2; }
+        name="$1" ;;
+    esac
+    shift
+  done
   if [[ -z "$name" ]]; then
     proxy_list
     read -p "$(L MSG_PROXY_0149)" name
@@ -1041,6 +1060,16 @@ proxy_url() {
   msg_title "$(L MSG_PROXY_0176)"
   if uri=$(_proxy_share_uri "$conf_file"); then
     msg_tip "$uri"
+    if [[ $qr -eq 1 ]]; then
+      _require_python3 "$(L MSG_PROXY_0230)" || return 1
+      local -a qargs=(--stdin)
+      [[ $ascii -eq 1 ]] && qargs+=(--ascii)
+      [[ -n "$png" ]] && qargs+=(--png "$png")
+      printf '%s' "$uri" | python3 -B "$FUSION_SRC/lib/qr_code.py" "${qargs[@]}"
+      local qrc=$?
+      [[ $qrc -eq 0 ]] || return $qrc
+      if [[ -n "$png" ]]; then msg_ok "$(L MSG_PROXY_0229 "$png")"; fi
+    fi
   else
     local port=$(grep -o '"port": [0-9]*' "$conf_file" | head -1 | awk '{print $2}')
     local ip="${F_IP:-$(curl -s4 --connect-timeout 5 ip.sb 2>/dev/null || echo "YOUR_IP")}"
@@ -1186,10 +1215,16 @@ proxy_sub() {
     proxy_sub_server "$@"
     return $?
   fi
-  local mode="b64" out=""
+  local mode="b64" out="" qr=0 ascii=0 png=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --links|--raw|--plain) mode="links" ;;
+      --qr) qr=1 ;;
+      --ascii) ascii=1; qr=1 ;;
+      --png)
+        shift || true
+        [[ -n "${1:-}" ]] || { msg_err "$(L MSG_PROXY_0211 "--png")"; msg "$(L MSG_PROXY_0210)"; return 2; }
+        png="$1"; qr=1 ;;
       -o|--output)
         shift || true
         [[ -n "${1:-}" ]] || { msg_err "$(L MSG_PROXY_0211 "--output")"; msg "$(L MSG_PROXY_0210)"; return 2; }
@@ -1199,6 +1234,9 @@ proxy_sub() {
     esac
     shift
   done
+  if [[ $qr -eq 1 && -n "$out" ]]; then
+    msg_err "$(L MSG_PROXY_0231)"; msg "$(L MSG_PROXY_0210)"; return 2
+  fi
   [[ -d "$P_CONF_DIR" ]] || { msg_err "$(L MSG_PROXY_0212)"; return 1; }
   local ip="${F_IP:-$(curl -s4 --connect-timeout 5 ip.sb 2>/dev/null || echo "YOUR_IP")}"
   local f links="" count=0 uri
@@ -1222,7 +1260,16 @@ proxy_sub() {
       payload="$(printf '%s' "$links" | base64 | tr -d '\n')"
     fi
   fi
-  if [[ -n "$out" ]]; then
+  if [[ $qr -eq 1 ]]; then
+    _require_python3 "$(L MSG_PROXY_0230)" || return 1
+    local -a qargs=(--stdin)
+    [[ $ascii -eq 1 ]] && qargs+=(--ascii)
+    [[ -n "$png" ]] && qargs+=(--png "$png")
+    printf '%s' "$payload" | python3 -B "$FUSION_SRC/lib/qr_code.py" "${qargs[@]}"
+    local qrc=$?
+    [[ $qrc -eq 0 ]] || return $qrc
+    if [[ -n "$png" ]]; then msg_ok "$(L MSG_PROXY_0229 "$png")"; fi
+  elif [[ -n "$out" ]]; then
     ( umask 077; printf '%s\n' "$payload" > "$out" ) || { msg_err "$(L MSG_PROXY_0213 "$out")"; return 1; }
     msg_ok "$(L MSG_PROXY_0214 "$count" "$out")"
   elif [[ "$mode" == "links" ]]; then
@@ -1252,6 +1299,7 @@ proxy_help() {
   msg "$(L MSG_PROXY_0210)"
   msg "$(L MSG_PROXY_0220)"
   msg "$(L MSG_PROXY_0221)"
+  msg "$(L MSG_PROXY_0228)"
   msg ""
   msg "$(L MSG_PROXY_0192 "${F_BOLD}" "${F_RESET}")"
   msg "$(L MSG_PROXY_0193 "${F_BOLD}" "${F_RESET}")"
