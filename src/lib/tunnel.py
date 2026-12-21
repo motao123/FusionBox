@@ -80,6 +80,8 @@ def _systemctl(*args, check=False):
         return None
     binary = shutil.which('systemctl')
     if not binary:
+        if check:
+            raise TunnelError('systemctl not found; systemd is required for Cloudflare Tunnel service')
         return None
     try:
         proc = subprocess.run([binary, *args], capture_output=True, text=True, timeout=60)
@@ -237,6 +239,8 @@ def cmd_install(token_stdin, binary_path, json_output):
         raise ValueError('provide tunnel token via --token-stdin or CLOUDFLARED_TOKEN')
     if not TOKEN_RE.fullmatch(token):
         raise ValueError('invalid Cloudflare Tunnel token')
+    if not _isolated() and shutil.which('systemctl') is None:
+        raise TunnelError('systemd/systemctl is required to install Cloudflare Tunnel')
     paths = _paths()
     paths['dir'].mkdir(parents=True, exist_ok=True)
     os.chmod(paths['dir'], 0o700)

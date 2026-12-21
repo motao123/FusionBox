@@ -668,6 +668,10 @@ network_ddns() {
 network_tunnel() {
   _require_root || return $?
   if [[ $# -eq 0 ]]; then set -- status; fi
+  if [[ "$1" == "cloudflared" || "$1" == "cf" ]]; then
+    shift
+    if [[ $# -eq 0 ]]; then set -- status; fi
+  fi
   case "$1" in
     help|-h|--help)
       msg "$(L MSG_NET_0296)"
@@ -675,11 +679,9 @@ network_tunnel() {
       msg "$(L MSG_NET_0298)"
       msg "$(L MSG_NET_0299)"
       return 0 ;;
-    cloudflared|cf) shift ;;
     install|status|uninstall) ;;
     *) msg_err "$(L MSG_NET_0296)"; return 2 ;;
   esac
-  if [[ $# -eq 0 ]]; then set -- status; fi
   _require_python3 "$(L MSG_NET_0300)" || return 1
   python3 -B "$FUSION_SRC/lib/tunnel.py" "$@"
 }
