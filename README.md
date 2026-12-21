@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.67.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.68.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.67.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.68.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -198,13 +198,14 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.67.0**
+> 当前版本 **v1.68.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增代理分享/订阅二维码（纯 stdlib，无外部依赖）**：`fusionbox proxy url <节点> --qr`、`fusionbox proxy sub --qr`、`fusionbox proxy user link <节点> <用户> --qr`、`fusionbox proxy sub server url --qr` 均支持 `--qr [--ascii] [--png FILE]`；终端默认 ANSI 白底黑码半块显示，`--ascii` 纯 ASCII，`--png` 另存 0600 PNG；内容经 stdin 传入不进 argv；自动选择最小版本 1-40 与最优 mask（ECC M 最大 2331 字节，超限明确报错）；`proxy sub --qr` 与 `-o` 互斥；`proxy sub server url` 增加 `--links` 选择明文订阅地址
-- 公开文档站同步二维码；README 双语、`release-notes.md` 1.67.0；语言包 3472 → 3476 键（+4）
+- **新增 `fusionbox panels cloud-backup push-path <本地文件|目录> <remote:目录>`**：将任意文件或目录打包为 tar.gz（保留权限与符号链接）上传——路径必须为绝对路径且非根目录、非符号链接；临时归档 0600 并校验归档条目与 SHA-256，经 rclone 临时名上传→大小校验→改名（失败自动清理），返回 `source/label/archive/remote/size/sha256/files/entries`
+- **`cloud-backup schedule install [--include <路径>]...`**：定时任务在已注册 Compose 项目之外可重复纳入任意文件/目录，远端保存到 `<remote>/_includes/<标签>/<标签>-<时间>.tar.gz` 并按 `--keep` 清理；`status --json` 返回 `includes`；同路径去重、不同路径同标签拒绝、路径不存在不覆盖原调度；单个路径失败不影响其余项目并令本次任务 rc=1
+- 公开文档站同步任意路径云备份；README 双语、`release-notes.md` 1.68.0；语言包 3476 → 3478 键（+2）
 
 ---
 
@@ -248,7 +249,8 @@ fusionbox panels docker stats [NAME] [--json]  # 容器资源快照（--json 为
 fusionbox panels docker update-check [--json]  # 镜像 digest 对比远程仓库，检测可更新
 fusionbox panels docker auto-update [--dry-run] [--json]  # 自动更新过期镜像（健康检查失败自动回滚，schedule 定时）
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone 云备份目标（status/push/pull/list）
-fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备份已注册项目并上传（--hour / --keep）
+fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备份已注册项目并上传（--hour / --keep / --include）
+fusionbox panels cloud-backup push-path /etc/fusionbox r2:mybucket/fusionbox  # 任意文件/目录打包 tar.gz 上传
 fusionbox network ddns run --json  # Cloudflare DDNS 更新（set/show/install/status/off）
 fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel 一键安装（systemd）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """rclone-backed off-site copy helpers for FusionBox backups (read/write single files)."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,18 +9,22 @@ import re
 import secrets
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
+import time
 
 REMOTE_RE = re.compile(r'^([A-Za-z0-9][A-Za-z0-9_.-]{0,63}):([^\x00-\x1f\x7f\s]{1,1024})$')
-USAGE = ('Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|schedule> [args] [--json]\n'
+USAGE = ('Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule> [args] [--json]\n'
          '  status                              Show rclone availability and configured remotes\n'
          '  push <local-file> <remote:path>     Upload one file via temp name, verify size, rename\n'
          '  pull <remote:path> <local-file>     Download to temp file, verify size, atomic replace (0600)\n'
          '  list <remote:path>                  List a remote directory (names / sizes / times)\n'
          '  prune <remote:dir> --keep N         Keep the newest N files, delete older ones\n'
-         '  schedule install <remote:dir> [--hour H] [--keep N]  Daily backup of all registered Compose projects\n'
+         '  push-path <local-file|dir> <remote:dir>  Archive a file/directory as tar.gz and upload\n'
+         '  schedule install <remote:dir> [--hour H] [--keep N] [--include PATH]...  Daily backup of registered Compose projects and extra paths\n'
          '  schedule status|run|uninstall       Show / run now / remove the scheduled backup job')
 
 class RemoteBackupError(RuntimeError):
@@ -246,6 +251,119 @@ def prune_remote(remote, keep, timeout=120):
             'keep': keep, 'kept': kept, 'deleted': deleted}
 
 
+LABEL_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{0,63}$')
+
+
+def path_label(path):
+    name = Path(path).name
+    label = re.sub(r'[^a-z0-9._-]+', '-', name.lower()).lstrip('.-')
+    label = label[:48].rstrip('.-')
+    if not label:
+        label = 'path'
+    if not label[0].isalnum():
+        label = 'p-' + label
+    if not LABEL_RE.fullmatch(label):
+        raise ValueError('cannot derive a safe backup label from path: ' + str(path))
+    return label
+
+
+def validate_backup_path(path):
+    if not isinstance(path, str) or not path:
+        raise ValueError('backup path is required')
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
+        raise ValueError('backup path must not contain control characters')
+    if not os.path.isabs(path):
+        raise ValueError('backup path must be absolute: ' + path)
+    norm = os.path.normpath(path)
+    while len(norm) > 1 and norm.startswith('//'):
+        norm = norm[1:]
+    if norm == '/':
+        raise ValueError('refusing to archive the filesystem root')
+    if os.path.islink(norm):
+        raise ValueError('backup path must not be a symlink: ' + norm)
+    if not os.path.exists(norm):
+        raise RemoteBackupError('backup path not found: ' + norm)
+    resolved = os.path.realpath(norm)
+    if resolved == '/' or os.path.dirname(resolved) == resolved:
+        raise ValueError('refusing to archive the filesystem root')
+    if not (os.path.isfile(norm) or os.path.isdir(norm)):
+        raise ValueError('backup path must be a regular file or directory: ' + norm)
+    return norm
+
+
+def _add_tree(archive, path, arcname, counters):
+    if os.path.islink(path) or not os.path.isdir(path):
+        archive.add(path, arcname=arcname, recursive=False)
+        return
+    archive.add(path, arcname=arcname, recursive=False)
+    with os.scandir(path) as iterator:
+        entries = sorted(iterator, key=lambda entry: entry.name)
+    for entry in entries:
+        child_arc = arcname + '/' + entry.name
+        mode = entry.stat(follow_symlinks=False).st_mode
+        if stat.S_ISSOCK(mode):
+            counters['skipped'] += 1
+            continue
+        if entry.is_dir(follow_symlinks=False):
+            _add_tree(archive, entry.path, child_arc, counters)
+        else:
+            archive.add(entry.path, arcname=child_arc, recursive=False)
+
+
+def push_path(local_path, remote_dir, timeout=3600):
+    source = validate_backup_path(local_path)
+    spec = validate_remote(remote_dir, directory=True)
+    label = path_label(source)
+    base = os.path.basename(source)
+    archive_name = '%s-%s.tar.gz' % (label, time.strftime('%Y%m%d-%H%M%S'))
+    with tempfile.TemporaryDirectory(prefix='fb-path-') as tmpdir:
+        archive_path = os.path.join(tmpdir, archive_name)
+        fd = os.open(archive_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.close(fd)
+        counters = {'skipped': 0}
+        try:
+            with tarfile.open(archive_path, 'w:gz') as archive:
+                _add_tree(archive, source, base, counters)
+            entries = 0
+            files = 0
+            with tarfile.open(archive_path, 'r:gz') as archive:
+                for member in archive.getmembers():
+                    entries += 1
+                    if member.isfile():
+                        files += 1
+        except (tarfile.TarError, OSError, ValueError) as error:
+            raise RemoteBackupError('failed to create backup archive: %s' % error)
+        digest = hashlib.sha256()
+        with open(archive_path, 'rb') as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                digest.update(chunk)
+        size = os.path.getsize(archive_path)
+        target = _join_remote(spec, archive_name)
+        push_file(archive_path, target, timeout=timeout)
+    return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'push-path',
+            'source': source, 'label': label, 'archive': archive_name, 'remote': target,
+            'size': size, 'sha256': digest.hexdigest(), 'files': files, 'entries': entries,
+            'skipped': counters['skipped'], 'verified': True}
+
+
+def _normalize_includes(includes):
+    entries = []
+    seen_paths = set()
+    seen_labels = {}
+    for raw in includes or []:
+        source = validate_backup_path(raw)
+        if source in seen_paths:
+            continue
+        label = path_label(source)
+        if label in seen_labels:
+            raise ValueError('duplicate include label %r for different paths (%s and %s)' % (
+                label, seen_labels[label], source))
+        seen_paths.add(source)
+        seen_labels[label] = source
+        entries.append({'path': source, 'label': label})
+    return entries
+
+
 def _schedule_root():
     return Path(os.environ.get('FUSION_CLOUD_BACKUP_ROOT', '/'))
 
@@ -280,7 +398,7 @@ def _atomic_write(path, content, mode):
         raise
 
 
-def _schedule_script(remote, keep, paths):
+def _schedule_script(remote, keep, paths, includes=None):
     header = '\n'.join([
         '#!/bin/bash',
         'set +x',
@@ -306,6 +424,7 @@ flock -n 9 || exit 0
 [[ -x "$FUSION_BIN" ]] || { log_line "fusionbox binary not executable: $FUSION_BIN"; exit 1; }
 shopt -s nullglob
 found=0
+found_include=0
 rc=0
 run_dir=$(mktemp -d "$WORK_DIR/run.XXXXXX") || exit 1
 trap 'rm -rf "$run_dir"' EXIT
@@ -330,31 +449,57 @@ for reg in "$REG_DIR"/*.json; do
   fi
   rm -f "$archive"
 done
-(( found )) || log_line "no registered compose projects"
+__INCLUDE_BLOCK__(( found || found_include )) || log_line "no registered compose projects"
 exit "$rc"
 """
-    return header + body
+    include_block = ''
+    if includes:
+        lines = [
+            'push_include() {',
+            '  local src="$1" label="$2"',
+            '  found_include=1',
+            '  log_line "include backup start: $label"',
+            '  if "$FUSION_BIN" panels cloud-backup push-path "$src" "$REMOTE_DIR/_includes/$label" --json >>"$LOG" 2>&1; then',
+            '    if "$FUSION_BIN" panels cloud-backup prune "$REMOTE_DIR/_includes/$label" --keep "$KEEP" --json >>"$LOG" 2>&1; then',
+            '      log_line "include backup ok: $label"',
+            '    else',
+            '      log_line "prune failed: $label"',
+            '      rc=1',
+            '    fi',
+            '  else',
+            '    log_line "include backup failed: $label"',
+            '    rc=1',
+            '  fi',
+            '}',
+        ]
+        for item in includes:
+            lines.append('push_include %s %s' % (shlex.quote(item['path']), shlex.quote(item['label'])))
+        include_block = '\n'.join(lines) + '\n'
+    return header + body.replace('__INCLUDE_BLOCK__', include_block)
 
 
-def schedule_install(remote, hour, keep):
+def schedule_install(remote, hour, keep, includes=None):
     spec = validate_remote(remote, directory=True)
     if type(hour) is not int or not 0 <= hour <= 23:
         raise ValueError('--hour must be an integer between 0 and 23')
     if type(keep) is not int or not 1 <= keep <= 1000:
         raise ValueError('--keep must be an integer between 1 and 1000')
+    include_entries = _normalize_includes(includes)
     paths = _schedule_paths()
-    script = _schedule_script(spec, keep, paths)
+    script = _schedule_script(spec, keep, paths, include_entries)
     _atomic_write(paths['script'], script, 0o755)
-    cron = ('# FusionBox scheduled off-site backup (daily backup of all registered Compose projects)\n'
+    cron = ('# FusionBox scheduled off-site backup (daily backup of registered Compose projects and included paths)\n'
             'SHELL=/bin/bash\n'
             'PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n'
             '0 %d * * * root %s >/dev/null 2>&1\n' % (hour, paths['script']))
     _atomic_write(paths['cron'], cron, 0o644)
     state = {'schema_version': 1, 'tool': 'fusionbox', 'remote': spec, 'hour': hour, 'keep': keep,
+             'includes': include_entries,
              'script': str(paths['script']), 'cron': str(paths['cron'])}
     _atomic_write(paths['state'], json.dumps(state, ensure_ascii=False, sort_keys=True) + '\n', 0o600)
     result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'schedule', 'subaction': 'install',
               'installed': True, 'remote': spec, 'hour': hour, 'keep': keep,
+              'includes': include_entries,
               'script': str(paths['script']), 'cron': str(paths['cron'])}
     return result
 
@@ -375,6 +520,7 @@ def schedule_status():
             'remote': state.get('remote') if installed else None,
             'hour': state.get('hour') if installed else None,
             'keep': state.get('keep') if installed else None,
+            'includes': state.get('includes', []) if installed else [],
             'script': str(paths['script']), 'cron': str(paths['cron'])}
 
 
@@ -413,13 +559,17 @@ def _usage_error(message):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='fusionbox panels cloud-backup', add_help=True)
-    parser.add_argument('action', choices=('status', 'push', 'pull', 'list', 'prune', 'schedule'))
+    parser.add_argument('action', choices=('status', 'push', 'pull', 'list', 'prune', 'push-path', 'schedule'))
     parser.add_argument('args', nargs='*')
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
     parser.add_argument('--keep', type=int, help='Number of newest files to keep (prune; default 7 for schedule)')
     parser.add_argument('--hour', type=int, help='Daily hour 0-23 for scheduled backup (default 3)')
+    parser.add_argument('--include', action='append', default=None, metavar='PATH',
+                        help='Extra absolute file/directory to archive during scheduled backup (repeatable)')
     parsed = parser.parse_args(argv)
     try:
+        if parsed.include and not (parsed.action == 'schedule' and parsed.args and parsed.args[0] == 'install'):
+            return _usage_error('--include is only valid with schedule install')
         if parsed.action == 'status':
             if parsed.args:
                 return _usage_error('status takes no arguments')
@@ -440,7 +590,7 @@ def main(argv=None):
                 hour = 3 if parsed.hour is None else parsed.hour
                 keep = 7 if parsed.keep is None else parsed.keep
                 validate_remote(parsed.args[1], directory=True)
-                result = schedule_install(parsed.args[1], hour, keep)
+                result = schedule_install(parsed.args[1], hour, keep, parsed.include)
                 if parsed.json:
                     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
                 else:
@@ -469,6 +619,17 @@ def main(argv=None):
             if sub == 'run':
                 return schedule_run()
             return _usage_error('schedule subaction must be install|status|run|uninstall')
+        if parsed.action == 'push-path':
+            if len(parsed.args) != 2:
+                return _usage_error('push-path expects <local-file|dir> <remote:dir>')
+            validate_remote(parsed.args[1], directory=True)
+            result = push_path(parsed.args[0], parsed.args[1])
+            if parsed.json:
+                print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+            else:
+                print('Archived and uploaded: %s -> %s (%d bytes, %d entries, sha256 %s)' % (
+                    result['source'], result['remote'], result['size'], result['entries'], result['sha256']))
+            return 0
         if parsed.action in ('push', 'pull', 'list'):
             expected = {'push': 2, 'pull': 2, 'list': 1}[parsed.action]
             if len(parsed.args) != expected:

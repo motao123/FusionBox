@@ -6,6 +6,18 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.68.0
+
+- **新增任意文件/目录云备份 `fusionbox panels cloud-backup push-path <本地文件|目录> <remote:目录>`**：
+  将指定文件或目录打包为 tar.gz（保留权限与符号链接），临时归档 0600 并校验归档条目、计算 SHA-256，
+  经 rclone 临时名上传→大小校验→改名（失败自动清理）；路径必须为绝对路径、非根目录、非符号链接，结果
+  返回 source/label/archive/remote/size/sha256/files/entries。
+- **定时备份支持 `--include <路径>`（可重复）**：`panels cloud-backup schedule install` 在已注册 Compose
+  项目之外可纳入任意文件/目录，远端保存到 `<remote>/_includes/<标签>/` 并按 `--keep` 清理；
+  `status --json` 返回 `includes`；同一路径去重、不同路径同标签拒绝、路径不存在不覆盖原调度；单个路径
+  失败不影响其余项目并令本次任务返回非零。
+- 文档：README 双语速查与最近更新、`docs/guide.html` 云备份小节补充 `push-path` 与 `--include` 用法。
+
 ## v1.67.0
 
 - **新增代理分享链接/订阅二维码（`--qr`）**：`fusionbox proxy url <节点> --qr`、`fusionbox proxy sub --qr`、

@@ -3482,10 +3482,10 @@ MSG_SYS_2242="  fusionbox system audit          Read-only security baseline audi
 MSG_SYS_2243="Security baseline audit"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
-MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list>  rclone cloud backup targets (status/upload/download/list)"
+MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule>  rclone cloud backup (status/upload/download/list/prune/archive/schedule)"
 MSG_PANEL_0693="  fusionbox panels docker update-check [CONTAINER...] [--json]  Compare image digests with the registry (update check)"
 MSG_PANEL_0694="Cloud backup targets (rclone)"
-MSG_PANEL_0695="Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|schedule> [args] [--json]"
+MSG_PANEL_0695="Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule> [args] [--json]"
 MSG_PANEL_0696="  status                          Show rclone availability and configured remotes (names only)"
 MSG_PANEL_0697="  push <local-file> <remote:path> Upload one file: temp name -> verify size -> rename (cleanup on failure)"
 MSG_PANEL_0698="  pull <remote:path> <local-file> Download one file: temp file -> verify size -> atomic replace (0600)"
@@ -3495,7 +3495,7 @@ MSG_PANEL_0701="Container update check"
 
 # ---- v1.61.0 cloud-backup prune/schedule + system alerts ----
 MSG_PANEL_0702="  prune <remote:dir> --keep N        Keep the newest N files (by modified time), delete older backups"
-MSG_PANEL_0703="  schedule install <remote:dir> [--hour H] [--keep N]  Daily backup of all registered Compose projects (default 03:00 / keep 7)"
+MSG_PANEL_0703="  schedule install <remote:dir> [--hour H] [--keep N] [--include LOCAL_PATH]...  Daily backup of registered Compose projects plus extra files/dirs (default 03:00 / keep 7)"
 MSG_PANEL_0704="  schedule status|run|uninstall      Show / run now / remove the scheduled off-site backup"
 MSG_SYS_2244="  fusionbox system alerts         Certificate expiry and disk trend reminders (--json)"
 MSG_SYS_2245="System alerts"
@@ -3548,3 +3548,7 @@ MSG_PROXY_0228="  --qr show a terminal QR code (--ascii plain ASCII; --png FILE 
 MSG_PROXY_0229="QR PNG saved: %s"
 MSG_PROXY_0230="Proxy QR code"
 MSG_PROXY_0231="--qr/--png cannot be combined with -o/--output"
+
+# ---- v1.68.0 cloud-backup arbitrary paths ----
+MSG_PANEL_0712="  push-path <local-file|dir> <remote:dir>  Archive as tar.gz and upload (arbitrary file/dir backup)"
+MSG_PANEL_0713="Note: push-path archives keep modes and symlinks; the 0600 temp archive is size-verified before rename. schedule --include accepts repeated absolute paths and stores them under <remote>/_includes/<label>/ pruned by --keep; use a private/encrypted remote for sensitive files."

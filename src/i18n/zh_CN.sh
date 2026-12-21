@@ -3482,10 +3482,10 @@ MSG_SYS_2242="  fusionbox system audit          安全基线只读审计 (--json
 MSG_SYS_2243="安全基线审计"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
-MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list>  rclone 云备份目标（状态/上传/取回/列目录）"
+MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule>  rclone 云备份（状态/上传/取回/列目录/清理/目录归档/定时）"
 MSG_PANEL_0693="  fusionbox panels docker update-check [容器...] [--json]  镜像 digest 对比远程仓库，检测可更新"
 MSG_PANEL_0694="云备份目标（rclone）"
-MSG_PANEL_0695="用法: fusionbox panels cloud-backup <status|push|pull|list|prune|schedule> [参数] [--json]"
+MSG_PANEL_0695="用法: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule> [参数] [--json]"
 MSG_PANEL_0696="  status                          查看 rclone 是否可用与已配置的 remote（只列名称）"
 MSG_PANEL_0697="  push <本地文件> <remote:路径>    上传单个文件：临时名→校验大小→改名（失败自动清理临时对象）"
 MSG_PANEL_0698="  pull <remote:路径> <本地文件>    下载单个文件：临时文件→校验大小→原子替换（0600）"
@@ -3495,7 +3495,7 @@ MSG_PANEL_0701="容器更新检查"
 
 # ---- v1.61.0 cloud-backup prune/schedule + system alerts ----
 MSG_PANEL_0702="  prune <remote:目录> --keep N       只保留最近 N 份文件（按修改时间），删除更旧备份"
-MSG_PANEL_0703="  schedule install <remote:目录> [--hour H] [--keep N]  每日定时备份全部已注册 Compose 项目并上传（默认 3 点 / 保留 7 份）"
+MSG_PANEL_0703="  schedule install <remote:目录> [--hour H] [--keep N] [--include <本地路径>]...  每日定时备份已注册 Compose 项目与指定文件/目录（默认 3 点 / 保留 7 份）"
 MSG_PANEL_0704="  schedule status|run|uninstall     查看 / 立即执行 / 卸载定时异地备份"
 MSG_SYS_2244="  fusionbox system alerts         证书到期与磁盘趋势提醒 (--json)"
 MSG_SYS_2245="系统提醒"
@@ -3548,3 +3548,7 @@ MSG_PROXY_0228="  --qr 显示终端二维码（--ascii 纯 ASCII；--png <文件
 MSG_PROXY_0229="二维码 PNG 已保存: %s"
 MSG_PROXY_0230="代理二维码"
 MSG_PROXY_0231="--qr/--png 不能与 -o/--output 同时使用"
+
+# ---- v1.68.0 cloud-backup arbitrary paths ----
+MSG_PANEL_0712="  push-path <本地文件|目录> <remote:目录>  打包为 tar.gz 并上传（任意文件/目录备份）"
+MSG_PANEL_0713="说明: push-path 归档保留权限与符号链接，临时归档 0600 校验大小后改名；schedule --include 可重复指定绝对路径，远端保存到 <remote>/_includes/<标签>/ 并按 --keep 清理；敏感文件请确保远端私有/加密。"

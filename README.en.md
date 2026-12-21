@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.67.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.68.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.67.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.68.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,13 +199,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.67.0**
+> Current version **v1.68.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **Proxy share/subscription QR codes added (pure stdlib, no external dependencies)**: `fusionbox proxy url <node> --qr`, `fusionbox proxy sub --qr`, `fusionbox proxy user link <node> <user> --qr` and `fusionbox proxy sub server url --qr` accept `--qr [--ascii] [--png FILE]`; terminal output uses ANSI white-background half blocks by default, `--ascii` plain ASCII, `--png` saves a 0600 PNG; payload is passed via stdin (never argv); automatically picks the smallest version 1-40 and best mask (ECC M up to 2331 bytes with a clear error beyond); `proxy sub --qr` conflicts with `-o`; `proxy sub server url` gains `--links` for the plain-links URL
-- Public docs page documents QR codes; bilingual README and `release-notes.md` 1.67.0 updated; language packs 3472 -> 3476 keys (+4)
+- **`fusionbox panels cloud-backup push-path <local-file|dir> <remote:dir>` added**: archives any file or directory as tar.gz (keeping modes and symlinks) and uploads it: the path must be absolute, not the filesystem root and not a symlink; a 0600 temp archive is inspected and SHA-256 hashed, then uploaded via temp name, size check and rename (cleaned up on failure); returns `source/label/archive/remote/size/sha256/files/entries`
+- **`cloud-backup schedule install [--include <path>]...`**: scheduled jobs can include repeated absolute file/directory paths in addition to registered Compose projects, stored under `<remote>/_includes/<label>/<label>-<timestamp>.tar.gz` and pruned by `--keep`; `status --json` returns `includes`; duplicate paths are deduplicated, label collisions rejected, a missing path leaves the existing schedule untouched; one failing path marks the run rc=1 while other items still run
+- Public docs page documents arbitrary-path cloud backup; bilingual README and `release-notes.md` 1.68.0 updated; language packs 3476 -> 3478 keys (+2)
 
 ---
 
@@ -249,7 +250,8 @@ fusionbox panels docker stats [NAME] [--json]  # Container resource snapshot (--
 fusionbox panels docker update-check [--json]  # Compare image digests with the registry (update check)
 fusionbox panels docker auto-update [--dry-run] [--json]  # Update outdated images with health checks and rollback (schedule for cron)
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone cloud backup targets (status/push/pull/list)
-fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site backup of registered projects (--hour / --keep)
+fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site backup of registered projects (--hour / --keep / --include)
+fusionbox panels cloud-backup push-path /etc/fusionbox r2:mybucket/fusionbox  # Archive any file/dir as tar.gz and upload
 fusionbox network ddns run --json  # Cloudflare DDNS updater (set/show/install/status/off)
 fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel one-click install (systemd)
 fusionbox market managed outdated [--json]  # Check managed apps for catalog updates

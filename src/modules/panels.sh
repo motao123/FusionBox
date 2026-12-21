@@ -32,10 +32,12 @@ panels_cloud_backup_help() {
   msg "$(L MSG_PANEL_0697)"
   msg "$(L MSG_PANEL_0698)"
   msg "$(L MSG_PANEL_0699)"
+  msg "$(L MSG_PANEL_0712)"
   msg "$(L MSG_PANEL_0702)"
   msg "$(L MSG_PANEL_0703)"
   msg "$(L MSG_PANEL_0704)"
   msg ""
+  msg "$(L MSG_PANEL_0713)"
   msg "$(L MSG_PANEL_0700)"
   msg ""
 }
