@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.70.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.71.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.70.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.71.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -77,6 +77,10 @@ The installer also **switches to this mirror automatically** when GitHub is unre
 
 <p align="center">
   <img src="docs/generated/demo-cli.svg" alt="FusionBox CLI demo" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/generated/demo-market.svg" alt="FusionBox managed apps and backup demo" width="720">
 </p>
 
 Five commands where the difference is noticeable right away:
@@ -199,13 +203,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.70.0**
+> Current version **v1.71.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **Managed catalog adds Actual Budget and changedetection.io (declarative `builtin-v4`)**: `fusionbox market managed install actual-budget` (personal/household budgeting, 8102->container 5006, named volume `/data`, `node /health` health check, runs as 1001:1001) and `fusionbox market managed install changedetection` (web page change monitoring, 8103->container 5000, named volume `/datastore`, `python3 urllib` health check); images are digest-pinned, localhost only, no domain/TLS; declarative entries 10 -> 12
-- Public docs page documents the new managed apps; bilingual README and `release-notes.md` 1.70.0 updated; language packs unchanged at 3478 keys
+- **Public roadmap and community channels**: added `ROADMAP.md` at the repository root (near-term priorities, explicit non-goals and safety boundaries, how to participate); enabled GitHub Discussions for Q&A/ideas/show and tell, with entry links added to README, the user guide, CONTRIBUTING and issue templates
+- **New terminal demo image** `docs/generated/demo-market.svg`: shows managed app install/status, arbitrary-path cloud backup and proxy subscription QR examples, embedded in the bilingual READMEs and `docs/guide.html`
+- Public docs page documents the roadmap and community channels; bilingual README and `release-notes.md` 1.71.0 updated; language packs unchanged at 3478 keys
 
 ---
 
@@ -672,6 +677,9 @@ FusionBox/
 <summary><strong>Documentation index</strong></summary>
 
 - [Project home page (Pages)](https://motao123.github.io/FusionBox/)
+- [Public roadmap (ROADMAP.md)](ROADMAP.md)
+- [GitHub Discussions (Q&A / ideas / show and tell)](https://github.com/motao123/FusionBox/discussions)
+- [GitHub Issues (bugs / feature requests)](https://github.com/motao123/FusionBox/issues)
 
 </details>
 

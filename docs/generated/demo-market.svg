@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="350" viewBox="0 0 720 350" role="img" aria-labelledby="title desc">
+  <title id="title">FusionBox managed apps and backup demo</title>
+  <desc id="desc">Terminal preview of managed app install/status, arbitrary-path cloud backup and proxy subscription QR output.</desc>
+  <rect x="0" y="0" width="720" height="350" rx="14" fill="#0f172a"/>
+  <rect x="1" y="1" width="718" height="348" rx="13" fill="#111c33" stroke="#2b3a55" stroke-width="1"/>
+  <path d="M1 42 H719" stroke="#2b3a55" stroke-width="1"/>
+  <circle cx="24" cy="22" r="5.5" fill="#f87171"/>
+  <circle cx="43" cy="22" r="5.5" fill="#fbbf24"/>
+  <circle cx="62" cy="22" r="5.5" fill="#34d399"/>
+  <text x="360" y="27" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#94a3b8">fusionbox — managed apps &amp; backup</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#e2e8f0">
+    <text x="24" y="76"><tspan fill="#38bdf8">$</tspan> fusionbox market managed install vaultwarden --confirm</text>
+    <text x="24" y="98" fill="#86efac">Install completed; healthy; localhost only: 127.0.0.1:8100/tcp</text>
+    <text x="24" y="130"><tspan fill="#38bdf8">$</tspan> fusionbox market managed status memos</text>
+    <text x="24" y="152" fill="#cbd5e1">managed-compose memos healthy healthy localhost bindings from pinned catalog</text>
+    <text x="24" y="186"><tspan fill="#38bdf8">$</tspan> fusionbox panels cloud-backup push-path /etc/fusionbox r2:mybucket/fb --json</text>
+    <text x="24" y="208" fill="#e2e8f0">{"action": "push-path", "entries": 5, "files": 2, "verified": true}</text>
+    <text x="24" y="242"><tspan fill="#38bdf8">$</tspan> fusionbox proxy sub server url --qr --links --json</text>
+    <text x="24" y="264" fill="#93c5fd">{"selected_url": "http://127.0.0.1:18080/sub/…/links", "qr": {"version": 4}}</text>
+    <text x="24" y="300" fill="#64748b">22 managed apps · cloud-backup · proxy QR · JSON / Prometheus / Webhook</text>
+    <text x="24" y="326"><tspan fill="#34d399">$</tspan> <tspan fill="#64748b">_</tspan></text>
+  </g>
+</svg>

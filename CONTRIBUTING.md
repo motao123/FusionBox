@@ -7,7 +7,9 @@
 - 使用 Issue 模板（**Bug 反馈** / **功能建议**），一个 Issue 只谈一件事。
 - Bug 反馈请附上 `fusionbox version`、`fusionbox doctor --json` 的关键信息、复现步骤与期望/实际。
   **提交前请去掉主机名、IP、域名、令牌等敏感信息**。
-- 安全漏洞请不要公开开 Issue，按 [SECURITY.md](SECURITY.md) 私密报告。
+- 使用问答、想法与经验分享欢迎到 [GitHub Discussions](https://github.com/motao123/FusionBox/discussions)；
+  未来方向与明确不做见公开 [ROADMAP.md](ROADMAP.md)。
+- 安全漏洞请不要公开开 Issue 或 Discussion，按 [SECURITY.md](SECURITY.md) 私密报告。
 
 ## 提交改动
 

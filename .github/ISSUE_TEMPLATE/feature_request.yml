@@ -26,3 +26,5 @@ body:
       value: |
         说明：FusionBox 定位为 SSH 原生的 CLI 运维工具箱（不是 Web 面板）。
         建议尽量给出命令形态、输出是否需机器可读，以及是否涉及破坏性操作。
+        开放讨论也欢迎到 GitHub Discussions（https://github.com/motao123/FusionBox/discussions），
+        公开路线图见仓库根目录 ROADMAP.md。
