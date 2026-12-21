@@ -20,6 +20,8 @@ import time
 from urllib.parse import urlsplit
 import urllib.request
 
+import qr_code
+
 UNIT_NAME = 'fusionbox-sub.service'
 DEFAULT_BIND = '127.0.0.1'
 DEFAULT_PORT = 18080
@@ -457,10 +459,17 @@ def main(argv=None):
     parser.add_argument('--conf-dir', default=None)
     parser.add_argument('--token-file', default=None)
     parser.add_argument('--external-ip', default=None)
+    parser.add_argument('--qr', action='store_true', help='Render the URL as a QR code (url)')
+    parser.add_argument('--ascii', action='store_true', help='Render QR with ASCII characters (implies --qr)')
+    parser.add_argument('--png', default=None, help='Also save QR PNG to FILE (0600, implies --qr)')
+    parser.add_argument('--links', action='store_true', help='Use the plain-links URL (url)')
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
     args = parser.parse_args(argv)
     paths = _paths()
+    qr_active = args.qr or args.ascii or args.png is not None
     try:
+        if args.action != 'url' and (qr_active or args.links):
+            raise ValueError('--qr/--ascii/--png/--links apply only to url')
         if args.action == 'serve':
             bind = args.bind if args.bind is not None else DEFAULT_BIND
             port = args.port if args.port is not None else DEFAULT_PORT
@@ -502,10 +511,27 @@ def main(argv=None):
                 print('Uninstalled subscription server' + (' (' + ', '.join(result['removed']) + ')' if result['removed'] else ''))
             return 0
         result = server_url()
+        target = result['links_url'] if args.links else result['url']
+        qr_result = None
+        if qr_active:
+            try:
+                qr_result, qr_data = qr_code.build_qr(target, ascii_mode=args.ascii, png=args.png)
+            except qr_code.QrTooLongError as error:
+                raise SubServerError(str(error))
+            except (OSError, ValueError) as error:
+                raise SubServerError('failed to write PNG: ' + str(error))
+            result['qr'] = qr_data
+            if args.links:
+                result['selected_url'] = target
         if args.json:
             print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        elif qr_result is not None:
+            print(target)
+            print(qr_code.render_terminal(qr_result['matrix'], ascii_mode=args.ascii))
+            if args.png:
+                print('QR PNG saved: ' + args.png)
         else:
-            print(result['url'])
+            print(target)
         return 0
     except ValueError as error:
         return _usage_error(str(error))

@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.66.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.67.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.66.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.67.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,14 +199,13 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.66.0**
+> Current version **v1.67.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`fusionbox panels docker auto-update` added (image auto-update + health checks + automatic rollback)**: only running containers reported `outdated` by `update-check` are updated: the new image is pulled, the old container is kept and the container is recreated from its original configuration (ports, mounts, network aliases, restart policy, resource limits, healthcheck; env vars pass through a 0600 `--env-file`, never `--env` argv); it waits for `healthy` when HEALTHCHECK exists or observes stable running, removes the old container on success, and on failure removes the new container, renames the old one back and restarts it; `--dry-run`, `--json`, a run lock against concurrent runs, result state at `/var/lib/fusionbox/docker-autoupdate/last.json` (0600), exit code 1 when anything rolled back or failed
-- **`fusionbox panels docker auto-update schedule install|status|uninstall`**: daily scheduled updates (cron.d, default 04:00, `--hour` configurable) with flock guard and log rotation (`/var/log/fusionbox-docker-autoupdate.log`)
-- Public docs page documents Docker auto-update; bilingual README and `release-notes.md` 1.66.0 updated; language packs 3465 -> 3472 keys (+7)
+- **Proxy share/subscription QR codes added (pure stdlib, no external dependencies)**: `fusionbox proxy url <node> --qr`, `fusionbox proxy sub --qr`, `fusionbox proxy user link <node> <user> --qr` and `fusionbox proxy sub server url --qr` accept `--qr [--ascii] [--png FILE]`; terminal output uses ANSI white-background half blocks by default, `--ascii` plain ASCII, `--png` saves a 0600 PNG; payload is passed via stdin (never argv); automatically picks the smallest version 1-40 and best mask (ECC M up to 2331 bytes with a clear error beyond); `proxy sub --qr` conflicts with `-o`; `proxy sub server url` gains `--links` for the plain-links URL
+- Public docs page documents QR codes; bilingual README and `release-notes.md` 1.67.0 updated; language packs 3472 -> 3476 keys (+4)
 
 ---
 
@@ -281,7 +280,7 @@ fusionbox proxy start            # Start the proxy service
 fusionbox proxy stop             # Stop the proxy service
 fusionbox proxy restart          # Restart the proxy service
 fusionbox proxy status           # Show proxy status (incl. 233boy sing-box instances)
-fusionbox proxy url <name>       # Generate a share link
+fusionbox proxy url <name>       # Generate a share link (--qr terminal QR / --png 0600 image)
 fusionbox proxy sub              # Export a subscription (default: base64; --links: plain; -o: 0600 file)
 fusionbox proxy sub server install  # Local subscription HTTP service (token auth, systemd)
 fusionbox proxy user add <NODE> <USER> --quota-gb 10  # Multi-user & quota (usage/enforce/schedule)

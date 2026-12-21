@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.66.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.67.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.66.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.67.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -198,14 +198,13 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.66.0**
+> 当前版本 **v1.67.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **新增 `fusionbox panels docker auto-update`（镜像自动更新 + 健康检查 + 失败回滚）**：仅更新 `update-check` 判定 `outdated` 的运行中容器——拉取新镜像后保留旧容器并按原配置重建（端口/挂载/网络别名/重启策略/资源限制/健康检查；环境变量经 0600 `--env-file` 传入，不用 `--env` argv）；有 HEALTHCHECK 等 `healthy`，否则观察稳定运行，成功后删除旧容器；失败自动删除新容器、改回并重启旧容器；`--dry-run` 预演、`--json` 机读、运行锁防并发、结果写入 `/var/lib/fusionbox/docker-autoupdate/last.json`（0600），有回滚/失败时退出码 1
-- **`fusionbox panels docker auto-update schedule install|status|uninstall`**：每日定时自动更新（cron.d，默认 04:00，`--hour` 可调），脚本带 flock 锁与日志轮转（`/var/log/fusionbox-docker-autoupdate.log`）
-- 公开文档站同步 Docker 自动更新；README 双语、`release-notes.md` 1.66.0；语言包 3465 → 3472 键（+7）
+- **新增代理分享/订阅二维码（纯 stdlib，无外部依赖）**：`fusionbox proxy url <节点> --qr`、`fusionbox proxy sub --qr`、`fusionbox proxy user link <节点> <用户> --qr`、`fusionbox proxy sub server url --qr` 均支持 `--qr [--ascii] [--png FILE]`；终端默认 ANSI 白底黑码半块显示，`--ascii` 纯 ASCII，`--png` 另存 0600 PNG；内容经 stdin 传入不进 argv；自动选择最小版本 1-40 与最优 mask（ECC M 最大 2331 字节，超限明确报错）；`proxy sub --qr` 与 `-o` 互斥；`proxy sub server url` 增加 `--links` 选择明文订阅地址
+- 公开文档站同步二维码；README 双语、`release-notes.md` 1.67.0；语言包 3472 → 3476 键（+4）
 
 ---
 
@@ -280,7 +279,7 @@ fusionbox proxy start            # 启动代理服务
 fusionbox proxy stop             # 停止代理服务
 fusionbox proxy restart          # 重启代理服务
 fusionbox proxy status           # 查看代理状态（含 233boy sing-box 实例）
-fusionbox proxy url <名称>       # 生成分享链接
+fusionbox proxy url <名称>       # 生成分享链接（--qr 终端二维码 / --png 0600 图片）
 fusionbox proxy sub              # 导出订阅（默认 base64；--links 明文；-o 写 0600 文件）
 fusionbox proxy sub server install  # 本地订阅 HTTP 服务（令牌鉴权，systemd）
 fusionbox proxy user add <NODE> <USER> --quota-gb 10  # 多用户与流量配额（usage/enforce/schedule）

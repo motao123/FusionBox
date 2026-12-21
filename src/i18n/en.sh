@@ -3244,7 +3244,7 @@ MSG_PROXY_0187="  %sfusionbox proxy restart%s        Restart proxy service"
 MSG_PROXY_0188="  %sfusionbox proxy status%s         View proxy status"
 MSG_PROXY_0189="  %sfusionbox proxy log%s            View log"
 MSG_PROXY_0190="  %sfusionbox proxy bbr%s            Enable BBR acceleration"
-MSG_PROXY_0191="  %sfusionbox proxy url <name>%s     Generate share link"
+MSG_PROXY_0191="  %sfusionbox proxy url <name> [--qr]%s    Generate share link (--qr shows a terminal QR code)"
 MSG_PROXY_0192="  %sSupported backends:%s Xray-core, v2ray-core, 233boy/sing-box (recommended), Clash.Meta"
 MSG_PROXY_0193="  %sSupported protocols:%s VLESS (with Reality), VMess, Trojan, Hysteria2, TUIC, Shadowsocks, SOCKS5"
 MSG_PROXY_0194="  %ssing-box:%s   fusionbox proxy sb     # 233boy script management (auto REALITY)"
@@ -3473,7 +3473,7 @@ MSG_INST_0038="Invalid version: %s (example: v1.57.0)"
 MSG_INST_0039="Version verification failed: expected %s, got %s"
 
 # ---- v1.59.0 proxy sub / system audit ----
-MSG_PROXY_0210="Usage: fusionbox proxy sub [-o <file>] [--links] (default: base64 subscription; --links: plain share links)"
+MSG_PROXY_0210="Usage: fusionbox proxy sub [-o <file>] [--links] [--qr [--ascii] [--png <file>]] (default: base64 subscription; --links plain; --qr terminal QR)"
 MSG_PROXY_0211="Invalid argument: %s"
 MSG_PROXY_0212="No proxy configurations to export"
 MSG_PROXY_0213="Write failed: %s"
@@ -3501,10 +3501,10 @@ MSG_SYS_2244="  fusionbox system alerts         Certificate expiry and disk tren
 MSG_SYS_2245="System alerts"
 
 # ---- v1.62.0 proxy sub server ----
-MSG_PROXY_0215="Usage: fusionbox proxy sub server <install|status|uninstall|url> [--port 18080] [--bind 127.0.0.1]"
+MSG_PROXY_0215="Usage: fusionbox proxy sub server <install|status|uninstall|url> [--port 18080] [--bind 127.0.0.1] [--qr]"
 MSG_PROXY_0216="Proxy subscription server"
 MSG_PROXY_0217="  install    Generate/keep the access token and install fusionbox-sub.service (default 127.0.0.1:18080)"
-MSG_PROXY_0218="  status     Show install/run state; uninstall removes the unit and token; url prints the local subscription URL"
+MSG_PROXY_0218="  status     Show install/run state; uninstall removes the unit and token; url [--links] [--qr [--ascii] [--png <file>]] prints the local subscription URL/QR"
 MSG_PROXY_0219="Note: subscription paths are /sub/<token> (base64) and /sub/<token>/links (plain); token file is 0600; expose only via firewall or an HTTPS reverse proxy."
 MSG_PROXY_0220="  fusionbox proxy sub server install|status|uninstall|url  Local subscription HTTP service (token auth, systemd)"
 
@@ -3520,7 +3520,7 @@ MSG_NET_0294="Cloudflare DDNS"
 # ---- v1.64.0 proxy user multi-user/quota ----
 MSG_PROXY_0221="  fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule>  Multi-user / usage stats / quota (Xray stats)"
 MSG_PROXY_0222="Usage: fusionbox proxy user <list|add|del|link|usage|quota|enable|disable|reset|enforce|schedule> [args] [--json]"
-MSG_PROXY_0223="  list [node] | add <node> <user> [--quota-gb N] | del <node> <user> | link <node> <user>   User management (vless/vmess/trojan; default protected)"
+MSG_PROXY_0223="  list [node] | add <node> <user> [--quota-gb N] | del <node> <user> | link <node> <user> [--qr [--ascii] [--png FILE]]   User management (vless/vmess/trojan; default protected)"
 MSG_PROXY_0224="  usage [node] [--json] | quota <node> <user> <GB|off> | disable/enable <node> <user> | reset <node> <user>   Usage/quota/state/reset"
 MSG_PROXY_0225="  enforce [--json] | schedule install|status|uninstall   Disable over-quota users (internal rc 3 rebuilds/restarts); optional 5-minute cron"
 MSG_PROXY_0226="Note: users are written to node configs with email tags; the xray backend injects 127.0.0.1:10085 API/stats; usage = base + live Xray counters with snapshots before restart; config changes are validated and the service restarted."
@@ -3542,3 +3542,9 @@ MSG_PANEL_0708="  --dry-run list containers that would be updated without change
 MSG_PANEL_0709="  Flow: only outdated running containers are updated: pull new image -> keep old container and recreate with the original configuration (env passed via 0600 env-file, never argv) -> health check (wait for healthy when HEALTHCHECK exists, otherwise stable running) -> remove old container on success, roll back and restart the old container on failure; exit code 1 when any container rolled back or failed"
 MSG_PANEL_0710="  schedule install [--hour H]|status|uninstall [--json]  Daily scheduled update (cron.d, default 04:00); log /var/log/fusionbox-docker-autoupdate.log"
 MSG_PANEL_0711="Docker auto-update"
+
+# ---- v1.67.0 QR code support ----
+MSG_PROXY_0228="  --qr show a terminal QR code (--ascii plain ASCII; --png FILE also saves a 0600 PNG): supported by proxy url/sub/user link/server url"
+MSG_PROXY_0229="QR PNG saved: %s"
+MSG_PROXY_0230="Proxy QR code"
+MSG_PROXY_0231="--qr/--png cannot be combined with -o/--output"
