@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.69.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.70.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.69.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.70.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -198,13 +198,13 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.69.0**
+> 当前版本 **v1.70.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **受管应用目录新增 Vaultwarden 与 Memos（声明式 `builtin-v3`）**：`fusionbox market managed install vaultwarden`（Bitwarden 兼容密码管理，8100→容器 80，具名卷 `/data`，`curl /alive` 健康检查）与 `fusionbox market managed install memos`（轻量笔记，8101→容器 5230，具名卷 `/var/opt/memos`，`wget /healthz` 健康检查）；镜像按摘要锁定、仅 localhost、无域名/TLS，受管声明式条目 8 → 10
-- 公开文档站同步新增受管应用；README 双语、`release-notes.md` 1.69.0；语言包 3478 键不变
+- **受管应用目录新增 Actual Budget 与 changedetection.io（声明式 `builtin-v4`）**：`fusionbox market managed install actual-budget`（个人/家庭记账，8102→容器 5006，具名卷 `/data`，`node /health` 健康检查，以 1001:1001 运行）与 `fusionbox market managed install changedetection`（网页变更监控，8103→容器 5000，具名卷 `/datastore`，`python3 urllib` 健康检查）；镜像按摘要锁定、仅 localhost、无域名/TLS，受管声明式条目 10 → 12
+- 公开文档站同步新增受管应用；README 双语、`release-notes.md` 1.70.0；语言包 3478 键不变
 
 ---
 
@@ -230,6 +230,7 @@ fusionbox market managed install uptime-kuma / ddns-go   # 受管模板扩容
 fusionbox market managed install new-api                 # LLM API 网关受管模板
 fusionbox market managed install lobe-chat/open-webui/n8n/openlist/navidrome  # 五款新模板
 fusionbox market managed install vaultwarden/memos  # 受管应用（密码管理 / 轻量笔记）
+fusionbox market managed install actual-budget/changedetection  # 受管应用（记账 / 网页变更监控）
 fusionbox web tune                  # 调优档位 (standard/high/restore)
 fusionbox web brotli                # brotli 压缩开关
 fusionbox web clone                 # 站点克隆 (目录+配置+可选 WP 库)

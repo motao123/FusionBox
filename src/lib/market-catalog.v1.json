@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "catalog_id": "fusionbox-builtin",
- "revision": "builtin-v3",
+ "revision": "builtin-v4",
  "apps": [
   {
    "id": "ntfy-v1",
@@ -567,6 +567,91 @@
      ],
      "health_retries": 60,
      "user": "10001:10001"
+    }
+   ]
+  },
+  {
+   "id": "actual-budget",
+   "name": "Actual Budget 记账",
+   "description": "本地优先的个人/家庭记账应用 Actual Budget 26.12.0（Node）；数据存具名卷 /data；容器以镜像用户 1001:1001 运行（适配受管模型 cap_drop ALL，/data 属主一致）；首次访问按页面提示设置服务器密码；仅 localhost（8102→容器 5006），无域名/TLS；镜像按摘要锁定，升级需替换目录摘要",
+   "revoked": false,
+   "high_privilege": false,
+   "domain": false,
+   "bytes": 1073741824,
+   "nas_path": false,
+   "services": [
+    {
+     "id": "app",
+     "image": "actualbudget/actual-server@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316",
+     "user": "1001:1001",
+     "ports": [
+      {
+       "published": 8102,
+       "target": 5006,
+       "protocol": "tcp"
+      }
+     ],
+     "volumes": [
+      {
+       "name": "data",
+       "target": "/data",
+       "read_only": false
+      }
+     ],
+     "binds": [],
+     "devices": [],
+     "network_mode": "bridge",
+     "docker_socket": false,
+     "memory": "512m",
+     "cpus": "0.50",
+     "pids_limit": 256,
+     "health": [
+      "CMD-SHELL",
+      "node -e \"require('http').get('http://127.0.0.1:5006/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))\""
+     ],
+     "health_retries": 60
+    }
+   ]
+  },
+  {
+   "id": "changedetection",
+   "name": "changedetection.io 网页变更监控",
+   "description": "网页变更监控 changedetection.io 0.71.4；数据存具名卷 /datastore；默认仅 HTTP 抓取（浏览器/Playwright 抓取需额外配置，本模板未启用）；首次访问按页面提示设置访问密码/API Key；容器以镜像默认 root 运行；镜像较大（约 1.2GB）；仅 localhost（8103→容器 5000），无域名/TLS；镜像按摘要锁定，升级需替换目录摘要",
+   "revoked": false,
+   "high_privilege": false,
+   "domain": false,
+   "bytes": 3221225472,
+   "nas_path": false,
+   "services": [
+    {
+     "id": "app",
+     "image": "dgtlmoon/changedetection.io@sha256:444db9ddda32fbec09b1026d3f9664367209fa1376b7e4f6cb11660fff45eb05",
+     "ports": [
+      {
+       "published": 8103,
+       "target": 5000,
+       "protocol": "tcp"
+      }
+     ],
+     "volumes": [
+      {
+       "name": "data",
+       "target": "/datastore",
+       "read_only": false
+      }
+     ],
+     "binds": [],
+     "devices": [],
+     "network_mode": "bridge",
+     "docker_socket": false,
+     "memory": "512m",
+     "cpus": "0.50",
+     "pids_limit": 256,
+     "health": [
+      "CMD-SHELL",
+      "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=3)\" || exit 1"
+     ],
+     "health_retries": 90
     }
    ]
   }
