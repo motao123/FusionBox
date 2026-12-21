@@ -6,6 +6,24 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.66.0
+
+- **新增 `fusionbox panels docker auto-update`（镜像自动更新 + 健康检查 + 失败回滚）**：仅处理
+  `update-check` 判定为 `outdated` 的运行中容器——拉取新镜像后保留旧容器，用原配置重建
+  （`docker create` 参数还原端口/挂载/网络与别名/重启策略/资源限制/健康检查等；环境变量经 0600
+  `--env-file` 传入，不出现在 argv）；启动后等待 HEALTHCHECK 变 `healthy`（无健康检查则观察稳定运行），
+  成功删除旧容器；失败（unhealthy/退出/超时/create/start/network 失败）自动删除新容器、改回并重启
+  旧容器，回滚失败明确报告；`--dry-run` 预演、`--json` 机读、运行锁防并发、结果状态写入
+  `/var/lib/fusionbox/docker-autoupdate/last.json`（0600），有回滚或失败时退出码为 1。
+- **新增 `fusionbox panels docker auto-update schedule install|status|uninstall`**：每日定时自动更新
+  （cron.d，默认 04:00，`--hour 0-23` 可调），脚本带 flock 锁与 1MiB 日志轮转，日志
+  `/var/log/fusionbox-docker-autoupdate.log`；`FUSION_DOCKER_AUTOUPDATE_ROOT` 支持隔离根测试。
+- 文档：版本七处同步 1.66.0；README 双语速查加 `auto-update` 行与最近更新；guide 面板模块行 +
+  Docker 自动更新小节；`release-notes.md` `## v1.66.0`；`site_facts --write`（i18n_keys=3472）。
+- 测试：新增 `tests/test_docker_autoupdate.py`（dry-run/成功更新/参数还原/环境变量安全/unhealthy 与
+  容器退出回滚/create 失败回滚/start 失败/ pull 失败/镜像未变/不支持配置/并发锁/定时安装执行卸载），
+  登记 `PY_TESTS`；`run_checks` 246 → 248。
+
 ## v1.65.0
 
 - **新增 `fusionbox network tunnel cloudflared install|status|uninstall`（Cloudflare Tunnel 一键安装）**：

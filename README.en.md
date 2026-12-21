@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.65.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.66.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.65.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.66.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,13 +199,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.65.0**
+> Current version **v1.66.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`fusionbox network tunnel cloudflared install|status|uninstall` (Cloudflare Tunnel one-click) added**: downloads cloudflared (amd64/arm64) from the latest GitHub release with SHA-256 digest verification, supports `--binary` and reuses an existing cloudflared; the token is read from `--token-stdin` / `CLOUDFLARED_TOKEN` / hidden TTY input and written to `/etc/cloudflared/token.env` (0600, directory 0700), injected via systemd `EnvironmentFile` (never in unit/argv/output); unit `fusionbox-cloudflared.service`; `status` shows only a masked token, `uninstall` stops and removes unit/token/state and the managed binary
-- Public docs page documents Cloudflare Tunnel; bilingual README and `release-notes.md` 1.65.0 updated; language packs 3459 -> 3465 keys (+6)
+- **`fusionbox panels docker auto-update` added (image auto-update + health checks + automatic rollback)**: only running containers reported `outdated` by `update-check` are updated: the new image is pulled, the old container is kept and the container is recreated from its original configuration (ports, mounts, network aliases, restart policy, resource limits, healthcheck; env vars pass through a 0600 `--env-file`, never `--env` argv); it waits for `healthy` when HEALTHCHECK exists or observes stable running, removes the old container on success, and on failure removes the new container, renames the old one back and restarts it; `--dry-run`, `--json`, a run lock against concurrent runs, result state at `/var/lib/fusionbox/docker-autoupdate/last.json` (0600), exit code 1 when anything rolled back or failed
+- **`fusionbox panels docker auto-update schedule install|status|uninstall`**: daily scheduled updates (cron.d, default 04:00, `--hour` configurable) with flock guard and log rotation (`/var/log/fusionbox-docker-autoupdate.log`)
+- Public docs page documents Docker auto-update; bilingual README and `release-notes.md` 1.66.0 updated; language packs 3465 -> 3472 keys (+7)
 
 ---
 
@@ -247,6 +248,7 @@ fusionbox cluster health --json    # Aggregate health check across nodes
 fusionbox panels docker logs <NAME> --tail 200  # Container logs (last 200 lines)
 fusionbox panels docker stats [NAME] [--json]  # Container resource snapshot (--json = NDJSON)
 fusionbox panels docker update-check [--json]  # Compare image digests with the registry (update check)
+fusionbox panels docker auto-update [--dry-run] [--json]  # Update outdated images with health checks and rollback (schedule for cron)
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone cloud backup targets (status/push/pull/list)
 fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site backup of registered projects (--hour / --keep)
 fusionbox network ddns run --json  # Cloudflare DDNS updater (set/show/install/status/off)
