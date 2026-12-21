@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.69.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.70.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.69.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.70.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,13 +199,13 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.69.0**
+> Current version **v1.70.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **Managed catalog adds Vaultwarden and Memos (declarative `builtin-v3`)**: `fusionbox market managed install vaultwarden` (Bitwarden-compatible password manager, 8100->container 80, named volume `/data`, `curl /alive` health check) and `fusionbox market managed install memos` (lightweight notes, 8101->container 5230, named volume `/var/opt/memos`, `wget /healthz` health check); images are digest-pinned, localhost only, no domain/TLS; declarative entries 8 -> 10
-- Public docs page documents the new managed apps; bilingual README and `release-notes.md` 1.69.0 updated; language packs unchanged at 3478 keys
+- **Managed catalog adds Actual Budget and changedetection.io (declarative `builtin-v4`)**: `fusionbox market managed install actual-budget` (personal/household budgeting, 8102->container 5006, named volume `/data`, `node /health` health check, runs as 1001:1001) and `fusionbox market managed install changedetection` (web page change monitoring, 8103->container 5000, named volume `/datastore`, `python3 urllib` health check); images are digest-pinned, localhost only, no domain/TLS; declarative entries 10 -> 12
+- Public docs page documents the new managed apps; bilingual README and `release-notes.md` 1.70.0 updated; language packs unchanged at 3478 keys
 
 ---
 
@@ -231,6 +231,7 @@ fusionbox market managed install uptime-kuma / ddns-go   # Managed template expa
 fusionbox market managed install new-api                 # Managed template for an LLM API gateway
 fusionbox market managed install lobe-chat/open-webui/n8n/openlist/navidrome  # Five new templates
 fusionbox market managed install vaultwarden/memos  # Managed apps (password manager / lightweight notes)
+fusionbox market managed install actual-budget/changedetection  # Managed apps (budgeting / web change monitor)
 fusionbox web tune                  # Tuning presets (standard/high/restore)
 fusionbox web brotli                # brotli compression switch
 fusionbox web clone                 # Site cloning (files + config + optional WP database)

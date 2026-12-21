@@ -6,6 +6,17 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.70.0
+
+- **受管应用目录新增 Actual Budget（记账）与 changedetection.io（网页变更监控）**（声明式目录 `builtin-v4`）：
+  - `fusionbox market managed install actual-budget`：本地优先的个人/家庭记账应用（8102→容器 5006），
+    数据保存在具名卷 `/data`，以镜像用户 1001:1001 运行；首次访问按页面提示设置服务器密码。
+  - `fusionbox market managed install changedetection`：网页变更监控（8103→容器 5000），数据保存在具名卷
+    `/datastore`；默认仅 HTTP 抓取（浏览器/Playwright 抓取需额外配置）；首次访问按页面提示设置访问密码。
+  - 两者镜像按摘要锁定、仅 localhost 监听、无域名/TLS；安装后可用 `market managed status` / `logs` /
+    `update` / `uninstall` 等生命周期命令管理。
+- 文档：README 双语速查与最近更新、`docs/guide.html` 应用市场示例补充 Actual Budget 与 changedetection.io。
+
 ## v1.69.0
 
 - **受管应用目录新增 Vaultwarden（密码管理）与 Memos（轻量笔记）**（声明式目录 `builtin-v3`）：
