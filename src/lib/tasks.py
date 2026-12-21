@@ -181,11 +181,42 @@ def _ddns_state(state_path, log_path):
             state = json.loads(state_path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
             state = None
+    line = _last_line(log_path)
+    if line and not line.lstrip().startswith('{') and _classify(line) == 'failed':
+        return 'failed', _clip(line), _mtime_iso(log_path)
     if isinstance(state, dict) and state.get('status'):
         status_value = str(state.get('status'))
+        if status_value in ('failed', 'error'):
+            detail = 'failed: ' + (state.get('error') or 'unknown error')
+            return 'failed', _clip(detail), state.get('time')
         detail = '%s %s %s' % (status_value, state.get('record') or '', state.get('ip') or '')
-        return ('failed' if status_value in ('failed', 'error') else 'ok'), _clip(detail), state.get('time')
-    line = _last_line(log_path)
+        return 'ok', _clip(detail), state.get('time')
+    return _classify(line), _clip(line), None
+
+
+def _cloud_backup_state(log_path):
+    tail = _tail(log_path, 200)
+    for line in reversed(tail):
+        match = re.search(r'run finished rc=(\d+)', line)
+        if match:
+            code = int(match.group(1))
+            if code != 0:
+                failure = ''
+                for earlier in reversed(tail):
+                    if re.search(r'(backup failed|include backup failed|prune failed)', earlier):
+                        failure = earlier
+                        break
+                detail = failure or line
+                return 'failed', _clip(detail), None
+            for earlier in reversed(tail):
+                if re.search(r'(backup ok|include backup ok|no registered compose projects)', earlier):
+                    return 'ok', _clip(earlier), None
+            return 'ok', _clip(line), None
+    for line in reversed(tail):
+        if re.search(r'(backup ok|backup failed|include backup ok|include backup failed|prune failed|'
+                     r'no registered compose projects)', line):
+            return _classify(line), _clip(line), None
+    line = tail[-1] if tail else ''
     return _classify(line), _clip(line), None
 
 
@@ -193,7 +224,13 @@ def _proxy_quota_state(log_path):
     line = _last_line(log_path)
     if not line:
         return 'unknown', '', None
-    parsed = _json_line(log_path, 3)
+    parsed = None
+    if line.lstrip().startswith('{'):
+        try:
+            candidate = json.loads(line)
+            parsed = candidate if isinstance(candidate, dict) else None
+        except ValueError:
+            parsed = None
     if isinstance(parsed, dict) and parsed.get('subaction') == 'enforce':
         disabled = parsed.get('disabled') if isinstance(parsed.get('disabled'), list) else []
         detail = 'disabled=%d checked=%s' % (len(disabled), parsed.get('checked', 0))
@@ -234,6 +271,8 @@ def _task_report(definition, root, lines):
     explicit_time = None
     if task_id == 'health-check':
         status, detail, explicit_time = _health_state(log_path)
+    elif task_id == 'cloud-backup':
+        status, detail, explicit_time = _cloud_backup_state(log_path)
     elif task_id == 'docker-autoupdate':
         status, detail, explicit_time = _docker_state(last_path, log_path)
     elif task_id == 'ddns':

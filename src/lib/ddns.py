@@ -365,6 +365,19 @@ def _write_state(paths, record):
 
 def cmd_run(ip_override=None, json_output=False):
     paths = _paths()
+    try:
+        return _cmd_run_once(paths, ip_override, json_output)
+    except (DdnsError, ValueError, OSError) as error:
+        try:
+            _write_state(paths, {'schema_version': 1, 'tool': 'fusionbox', 'action': 'ddns',
+                                 'subaction': 'run', 'provider': 'cloudflare', 'status': 'failed',
+                                 'error': str(error)[:200]})
+        except OSError:
+            pass
+        raise
+
+
+def _cmd_run_once(paths, ip_override, json_output):
     config = _read_config(paths)
     try:
         record = validate_record(config.get('record'))

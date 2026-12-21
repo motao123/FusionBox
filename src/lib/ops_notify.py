@@ -146,12 +146,20 @@ def send_message(text, conf=None, timeout=TIMEOUT):
             'results': results}
 
 
-def notify_event(title, body='', conf=None, timeout=TIMEOUT):
-    text = 'FusionBox: ' + str(title)
-    if body:
-        text += '\n' + str(body)
+def format_text(title=None, body=''):
+    if title:
+        text = 'FusionBox: ' + str(title)
+        if body:
+            text += '\n' + str(body)
+    else:
+        text = str(body or '')
     if len(text) > MAX_TEXT:
         text = text[:MAX_TEXT - 3] + '...'
+    return text
+
+
+def notify_event(title, body='', conf=None, timeout=TIMEOUT):
+    text = format_text(title, body)
     try:
         return send_message(text, conf=conf, timeout=timeout)
     except Exception:  # noqa: BLE001 - notifications must never break the caller
@@ -183,10 +191,7 @@ def main(argv=None):
     body = body.strip()
     if not body:
         return _usage_error('message text is required')
-    if parsed.title:
-        text = 'FusionBox: ' + parsed.title + '\n' + body
-    else:
-        text = body
+    text = format_text(parsed.title, body)
     result = send_message(text)
     if parsed.json:
         payload = dict(result)
