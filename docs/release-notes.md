@@ -6,6 +6,14 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.71.0
+
+- **公开路线图与社区入口**：新增仓库根目录 `ROADMAP.md`，说明近期优先、明确不做与安全边界以及参与方式；
+  开启 GitHub Discussions 用于使用问答、想法与经验分享（可复现 Bug 与功能请求仍走 Issues，安全漏洞按
+  `SECURITY.md` 私密报告）；README、用户指南、贡献指南与 Issue 模板已补充对应入口。
+- **新增终端演示图** `docs/generated/demo-market.svg`：展示受管应用安装/状态、任意路径云备份与代理订阅
+  二维码的命令示例，双语 README 与 `docs/guide.html` 同步展示。
+
 ## v1.70.0
 
 - **受管应用目录新增 Actual Budget（记账）与 changedetection.io（网页变更监控）**（声明式目录 `builtin-v4`）：
