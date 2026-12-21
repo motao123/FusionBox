@@ -6,6 +6,18 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.69.0
+
+- **受管应用目录新增 Vaultwarden（密码管理）与 Memos（轻量笔记）**（声明式目录 `builtin-v3`）：
+  - `fusionbox market managed install vaultwarden`：Bitwarden 兼容的开源密码管理服务（8100→容器 80），
+    数据保存在具名卷 `/data`，使用 `curl /alive` 健康检查；首次访问请立即注册首个账号，之后可设置
+    `SIGNUPS_ALLOWED=false` 关闭注册，管理页需自行设置 `ADMIN_TOKEN` 后启用。
+  - `fusionbox market managed install memos`：自托管轻量笔记/微博客（8101→容器 5230），数据保存在
+    具名卷 `/var/opt/memos`，使用 `wget /healthz` 健康检查；默认 private 访问模式，首个注册用户成为管理员。
+  - 两者镜像按摘要锁定、仅 localhost 监听、无域名/TLS；安装后可用 `market managed status` / `logs` /
+    `update` / `uninstall` 等生命周期命令管理。
+- 文档：README 双语速查与最近更新、`docs/guide.html` 应用市场示例补充 Vaultwarden 与 Memos。
+
 ## v1.68.0
 
 - **新增任意文件/目录云备份 `fusionbox panels cloud-backup push-path <本地文件|目录> <remote:目录>`**：

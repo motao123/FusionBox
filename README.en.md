@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.68.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.69.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.68.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.69.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,14 +199,13 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.68.0**
+> Current version **v1.69.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`fusionbox panels cloud-backup push-path <local-file|dir> <remote:dir>` added**: archives any file or directory as tar.gz (keeping modes and symlinks) and uploads it: the path must be absolute, not the filesystem root and not a symlink; a 0600 temp archive is inspected and SHA-256 hashed, then uploaded via temp name, size check and rename (cleaned up on failure); returns `source/label/archive/remote/size/sha256/files/entries`
-- **`cloud-backup schedule install [--include <path>]...`**: scheduled jobs can include repeated absolute file/directory paths in addition to registered Compose projects, stored under `<remote>/_includes/<label>/<label>-<timestamp>.tar.gz` and pruned by `--keep`; `status --json` returns `includes`; duplicate paths are deduplicated, label collisions rejected, a missing path leaves the existing schedule untouched; one failing path marks the run rc=1 while other items still run
-- Public docs page documents arbitrary-path cloud backup; bilingual README and `release-notes.md` 1.68.0 updated; language packs 3476 -> 3478 keys (+2)
+- **Managed catalog adds Vaultwarden and Memos (declarative `builtin-v3`)**: `fusionbox market managed install vaultwarden` (Bitwarden-compatible password manager, 8100->container 80, named volume `/data`, `curl /alive` health check) and `fusionbox market managed install memos` (lightweight notes, 8101->container 5230, named volume `/var/opt/memos`, `wget /healthz` health check); images are digest-pinned, localhost only, no domain/TLS; declarative entries 8 -> 10
+- Public docs page documents the new managed apps; bilingual README and `release-notes.md` 1.69.0 updated; language packs unchanged at 3478 keys
 
 ---
 
@@ -231,6 +230,7 @@ fusionbox cluster sshout            # SSH outbound favorites (add/list/rm/connec
 fusionbox market managed install uptime-kuma / ddns-go   # Managed template expansion
 fusionbox market managed install new-api                 # Managed template for an LLM API gateway
 fusionbox market managed install lobe-chat/open-webui/n8n/openlist/navidrome  # Five new templates
+fusionbox market managed install vaultwarden/memos  # Managed apps (password manager / lightweight notes)
 fusionbox web tune                  # Tuning presets (standard/high/restore)
 fusionbox web brotli                # brotli compression switch
 fusionbox web clone                 # Site cloning (files + config + optional WP database)
