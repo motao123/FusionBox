@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.64.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.65.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.64.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.65.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -199,14 +199,13 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.64.0**
+> Current version **v1.65.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **`fusionbox proxy user` multi-user and quota added**: `list` / `add` (`--quota-gb N`) / `del` / `link` manage vless/vmess/trojan node users (default user protected; 0600 atomic config + metadata, email-tagged clients); the xray backend now injects 127.0.0.1:10085 API/StatsService and per-user stats policy into rebuilt `config.json`
-- **Xray stats and quota loop**: `usage [--json]` merges base bytes with live `user>>>email>>>` counters and flags exceeded quotas; `quota <GB|off>` / `disable` / `enable` / `reset`; `enforce` removes and disables over-quota clients (usage snapshotted into base, internal rc=3 triggers config validation and restart); `schedule install|status|uninstall` manages a 5-minute quota cron; live usage is snapshotted before restarts; all with `--json`
-- Public docs page documents multi-user and quota; bilingual README and `release-notes.md` 1.64.0 updated; language packs 3452 -> 3459 keys (+7)
+- **`fusionbox network tunnel cloudflared install|status|uninstall` (Cloudflare Tunnel one-click) added**: downloads cloudflared (amd64/arm64) from the latest GitHub release with SHA-256 digest verification, supports `--binary` and reuses an existing cloudflared; the token is read from `--token-stdin` / `CLOUDFLARED_TOKEN` / hidden TTY input and written to `/etc/cloudflared/token.env` (0600, directory 0700), injected via systemd `EnvironmentFile` (never in unit/argv/output); unit `fusionbox-cloudflared.service`; `status` shows only a masked token, `uninstall` stops and removes unit/token/state and the managed binary
+- Public docs page documents Cloudflare Tunnel; bilingual README and `release-notes.md` 1.65.0 updated; language packs 3459 -> 3465 keys (+6)
 
 ---
 
@@ -251,6 +250,7 @@ fusionbox panels docker update-check [--json]  # Compare image digests with the 
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone cloud backup targets (status/push/pull/list)
 fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site backup of registered projects (--hour / --keep)
 fusionbox network ddns run --json  # Cloudflare DDNS updater (set/show/install/status/off)
+fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel one-click install (systemd)
 fusionbox market managed outdated [--json]  # Check managed apps for catalog updates
 fusionbox report --html <FILE>     # Render self-contained HTML health report (- for stdout)
 ```

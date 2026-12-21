@@ -3525,3 +3525,11 @@ MSG_PROXY_0224="  usage [节点] [--json] | quota <节点> <用户> <GB|off> | d
 MSG_PROXY_0225="  enforce [--json] | schedule install|status|uninstall   检查超配额并禁用（退出码内部 3 触发重建重启）；可选每 5 分钟 cron"
 MSG_PROXY_0226="说明: 用户写入节点配置并带 email 标签；xray 后端自动注入 127.0.0.1:10085 API/stats；配额统计 = 基线字节 + 当前 Xray 计数，重启前自动快照；修改配置会校验并重启服务。"
 MSG_PROXY_0227="代理多用户与配额"
+
+# ---- v1.65.0 Cloudflare Tunnel ----
+MSG_NET_0295="  fusionbox network tunnel cloudflared install|status|uninstall  Cloudflare Tunnel 一键安装（令牌经 stdin）"
+MSG_NET_0296="用法: fusionbox network tunnel [cloudflared] <install|status|uninstall> [--token-stdin] [--binary <路径>] [--json]"
+MSG_NET_0297="  install [--token-stdin] [--binary <路径>] [--json]  安装/更新 Cloudflare Tunnel（下载官方 cloudflared 并校验 SHA-256；令牌也可用 CLOUDFLARED_TOKEN）"
+MSG_NET_0298="  status [--json] | uninstall [--json]  查看状态（令牌掩码）/ 停用并清理单元、令牌与受管二进制"
+MSG_NET_0299="说明: 令牌写入 /etc/cloudflared/token.env（0600），由 systemd EnvironmentFile 注入，不出现在 unit 或命令行；已有 cloudflared 二进制默认复用。"
+MSG_NET_0300="Cloudflare Tunnel"

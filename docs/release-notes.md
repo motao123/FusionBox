@@ -6,6 +6,18 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.65.0
+
+- **新增 `fusionbox network tunnel cloudflared install|status|uninstall`（Cloudflare Tunnel 一键安装）**：
+  默认从 GitHub latest 下载 cloudflared（linux amd64/arm64）并校验 Release 资产 SHA-256 摘要；
+  支持 `--binary <路径>` 安装本地二进制，已有可执行 cloudflared 默认复用；令牌经 `--token-stdin`、
+  `CLOUDFLARED_TOKEN` 环境变量或 TTY 隐藏输入提供，写入 `/etc/cloudflared/token.env`（0600，目录 0700），
+  由 systemd 单元 `fusionbox-cloudflared.service` 的 `EnvironmentFile` 注入，不出现在 unit/命令行/输出；
+  `status` 仅显示掩码令牌与二进制版本，`uninstall` 停用并清理 unit/token/状态与受管二进制（保留既有
+  非受管二进制）。
+- 公开文档站同步 Cloudflare Tunnel；README 双语与 `docs/release-notes.md` 1.65.0 更新；
+  语言包 3459 → 3465 键（+6）。
+
 ## v1.64.0
 
 - **新增 `fusionbox proxy user` 多用户与流量配额**：`list [节点] [--json]`、`add <节点> <用户> [--quota-gb N]`、
