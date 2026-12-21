@@ -17,12 +17,9 @@
   `/var/lib/fusionbox/docker-autoupdate/last.json`（0600），有回滚或失败时退出码为 1。
 - **新增 `fusionbox panels docker auto-update schedule install|status|uninstall`**：每日定时自动更新
   （cron.d，默认 04:00，`--hour 0-23` 可调），脚本带 flock 锁与 1MiB 日志轮转，日志
-  `/var/log/fusionbox-docker-autoupdate.log`；`FUSION_DOCKER_AUTOUPDATE_ROOT` 支持隔离根测试。
-- 文档：版本七处同步 1.66.0；README 双语速查加 `auto-update` 行与最近更新；guide 面板模块行 +
-  Docker 自动更新小节；`release-notes.md` `## v1.66.0`；`site_facts --write`（i18n_keys=3472）。
-- 测试：新增 `tests/test_docker_autoupdate.py`（dry-run/成功更新/参数还原/环境变量安全/unhealthy 与
-  容器退出回滚/create 失败回滚/start 失败/ pull 失败/镜像未变/不支持配置/并发锁/定时安装执行卸载），
-  登记 `PY_TESTS`；`run_checks` 246 → 248。
+  `/var/log/fusionbox-docker-autoupdate.log`。
+- 文档：README 双语补充 `auto-update` 速查命令与说明，`docs/guide.html` 增加「Docker 镜像自动更新
+  与失败回滚」小节。
 
 ## v1.65.0
 

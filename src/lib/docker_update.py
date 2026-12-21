@@ -309,7 +309,35 @@ def _inspect_container(name):
     return data[0]
 
 
-def _build_plan(meta):
+def _normalize_health(health):
+    if not isinstance(health, dict):
+        return None
+    test = health.get('Test')
+    if not isinstance(test, list) or not test:
+        return None
+
+    def _int(key):
+        value = health.get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+    return (tuple(str(item) for item in test), _int('Interval'), _int('Timeout'),
+            _int('StartPeriod'), _int('StartInterval'), _int('Retries'))
+
+
+def _image_healthcheck(image_id):
+    if not image_id:
+        return None
+    proc = _docker(['image', 'inspect', '--format', '{{json .Config.Healthcheck}}', '--', image_id], timeout=30)
+    if proc is None or proc.returncode != 0:
+        return None
+    try:
+        data = json.loads(proc.stdout.decode('utf-8') or 'null')
+    except (UnicodeDecodeError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _build_plan(meta, image_healthcheck=None):
     """Build `docker create` arguments from a container inspect payload (raises SkipError)."""
     container = str(meta.get('Name') or '').lstrip('/')
     if not container:
@@ -380,23 +408,24 @@ def _build_plan(meta):
     health = config.get('Healthcheck') or {}
     htest = health.get('Test') if isinstance(health, dict) else None
     if isinstance(htest, list) and htest:
-        if htest[0] == 'NONE':
-            add('--no-healthcheck')
-        elif htest[0] in ('CMD', 'CMD-SHELL') and len(htest) > 1:
-            if htest[0] == 'CMD-SHELL':
-                cmdline = str(htest[1])
-            else:
-                cmdline = shlex.join([str(item) for item in htest[1:]])
-            add('--health-cmd', cmdline)
-            for key, flag in (('Interval', '--health-interval'), ('Timeout', '--health-timeout'),
-                              ('StartPeriod', '--health-start-period'),
-                              ('StartInterval', '--health-start-interval')):
-                value = _duration(health.get(key))
-                if value:
-                    add(flag, value)
-            retries = health.get('Retries')
-            if isinstance(retries, int) and not isinstance(retries, bool) and retries > 0:
-                add('--health-retries', retries)
+        inherited = image_healthcheck is not None and \
+            _normalize_health(health) == _normalize_health(image_healthcheck)
+        if not inherited:
+            if htest[0] == 'NONE':
+                add('--no-healthcheck')
+            elif htest[0] == 'CMD-SHELL' and len(htest) > 1:
+                add('--health-cmd', str(htest[1]))
+                for key, flag in (('Interval', '--health-interval'), ('Timeout', '--health-timeout'),
+                                  ('StartPeriod', '--health-start-period'),
+                                  ('StartInterval', '--health-start-interval')):
+                    value = _duration(health.get(key))
+                    if value:
+                        add(flag, value)
+                retries = health.get('Retries')
+                if isinstance(retries, int) and not isinstance(retries, bool) and retries > 0:
+                    add('--health-retries', retries)
+            elif htest[0] == 'CMD' and len(htest) > 1:
+                raise SkipError('exec-form healthcheck override cannot be preserved via docker create')
     labels = config.get('Labels') or {}
     for key in sorted(labels):
         add('--label', '%s=%s' % (key, labels[key]))
@@ -411,10 +440,22 @@ def _build_plan(meta):
     networks = (meta.get('NetworkSettings') or {}).get('Networks') or {}
     if mode and mode != 'default':
         add('--network', mode)
-    if mode and mode not in ('default', 'bridge', 'host', 'none'):
+    if mode and mode not in ('default', 'host', 'none'):
         info = networks.get(mode) or {}
-        for alias in _custom_aliases(info.get('Aliases'), old_id, container):
-            add('--network-alias', alias)
+        if mode not in ('bridge',):
+            for alias in _custom_aliases(info.get('Aliases'), old_id, container):
+                add('--network-alias', alias)
+        ipam = info.get('IPAMConfig') if isinstance(info.get('IPAMConfig'), dict) else {}
+        if ipam.get('IPv4Address'):
+            add('--ip', str(ipam['IPv4Address']))
+        if ipam.get('IPv6Address'):
+            add('--ip6', str(ipam['IPv6Address']))
+        for item in ipam.get('LinkLocalIPs') or []:
+            if item:
+                add('--link-local-ip', str(item))
+        mac = str(config.get('MacAddress') or '')
+        if mac:
+            add('--mac-address', mac)
     extra_networks = []
     if not mode.startswith('container:') and mode not in ('host', 'none'):
         for net_name in sorted(networks):
@@ -425,7 +466,14 @@ def _build_plan(meta):
             if net_name in ('host', 'none'):
                 continue
             info = networks.get(net_name) or {}
-            extra_networks.append((net_name, _custom_aliases(info.get('Aliases'), old_id, container)))
+            ipam = info.get('IPAMConfig') if isinstance(info.get('IPAMConfig'), dict) else {}
+            extra_networks.append({
+                'name': net_name,
+                'aliases': _custom_aliases(info.get('Aliases'), old_id, container),
+                'ipv4': str(ipam.get('IPv4Address') or ''),
+                'ipv6': str(ipam.get('IPv6Address') or ''),
+                'link_local': [str(item) for item in (ipam.get('LinkLocalIPs') or []) if item],
+            })
     ports = host.get('PortBindings') or {}
     exposed = config.get('ExposedPorts') or {}
     published_ports = set()
@@ -441,9 +489,10 @@ def _build_plan(meta):
                 continue
             hip = str(binding.get('HostIp') or '')
             hport = str(binding.get('HostPort') or '')
-            if not hip and not hport:
-                continue
             published_ports.add(cnum)
+            if not hip and not hport:
+                add('--publish', cnum + suffix)
+                continue
             if hip:
                 host_part = '[%s]' % hip if ':' in hip else hip
                 spec = '%s:%s:%s%s' % (host_part, hport, cnum, suffix)
@@ -568,6 +617,10 @@ def _build_plan(meta):
         value = host.get(key)
         if isinstance(value, int) and value > 0:
             add(flag, value)
+    for key, flag in (('CpusetCpus', '--cpuset-cpus'), ('CpusetMems', '--cpuset-mems')):
+        value = str(host.get(key) or '')
+        if value:
+            add(flag, value)
     for key, flag in (('PidMode', '--pid'), ('IpcMode', '--ipc'), ('UTSMode', '--uts'),
                       ('UsernsMode', '--userns'), ('CgroupParent', '--cgroup-parent')):
         value = str(host.get(key) or '')
@@ -580,11 +633,13 @@ def _build_plan(meta):
         log_opts = log_config.get('Config') or {}
         for key in sorted(log_opts):
             add('--log-opt', '%s=%s' % (key, log_opts[key]))
-    stop_signal = str(host.get('StopSignal') or '')
+    stop_signal = str(config.get('StopSignal') or host.get('StopSignal') or '')
     if stop_signal:
         add('--stop-signal', stop_signal)
-    stop_timeout = host.get('StopTimeout')
-    if isinstance(stop_timeout, int) and stop_timeout > 0:
+    stop_timeout = config.get('StopTimeout')
+    if isinstance(stop_timeout, bool) or not isinstance(stop_timeout, int):
+        stop_timeout = host.get('StopTimeout')
+    if isinstance(stop_timeout, int) and not isinstance(stop_timeout, bool) and stop_timeout > 0:
         add('--stop-timeout', stop_timeout)
     return {'container': container, 'args': args, 'command': command, 'env': env,
             'extra_networks': extra_networks}
@@ -624,6 +679,8 @@ def _wait_healthy(name, timeout):
         else:
             status = str(state.get('Status') or '')
             health = state.get('Health')
+            if status in ('exited', 'dead'):
+                return False, 'container exited with code %s' % state.get('ExitCode')
             if isinstance(health, dict):
                 hstatus = str(health.get('Status') or '')
                 if hstatus == 'unhealthy':
@@ -638,8 +695,6 @@ def _wait_healthy(name, timeout):
                 if now - running_since >= settle:
                     return True, 'container running stably'
                 last = 'waiting for container to stabilize'
-            elif status in ('exited', 'dead'):
-                return False, 'container exited with code %s' % state.get('ExitCode')
             else:
                 running_since = None
                 last = 'container state %s' % (status or 'unknown')
@@ -666,9 +721,16 @@ def _replace_container(name, plan, image):
             return 'docker create timed out'
         if proc.returncode != 0:
             return 'docker create failed: ' + (_first_line(proc.stderr) or ('exit code %d' % proc.returncode))
-    for net_name, aliases in plan['extra_networks']:
+    for net in plan['extra_networks']:
+        net_name = net['name']
         connect = ['network', 'connect']
-        for alias in aliases:
+        if net.get('ipv4'):
+            connect.extend(['--ip', net['ipv4']])
+        if net.get('ipv6'):
+            connect.extend(['--ip6', net['ipv6']])
+        for item in net.get('link_local') or []:
+            connect.extend(['--link-local-ip', item])
+        for alias in net.get('aliases') or []:
             connect.extend(['--alias', alias])
         connect.extend([net_name, name])
         proc = _docker(connect, timeout=60)
@@ -709,9 +771,10 @@ def _process_entry(entry, base, dry_run, health_timeout):
     name = entry['container']
     image = entry['image']
     meta = _inspect_container(name)
-    base['old_image_id'] = str(meta.get('Image') or '') or None
+    old_image_id = str(meta.get('Image') or '')
+    base['old_image_id'] = old_image_id or None
     try:
-        plan = _build_plan(meta)
+        plan = _build_plan(meta, _image_healthcheck(old_image_id))
     except SkipError as error:
         return dict(base, status='skipped', reason=str(error))
     if dry_run:
@@ -741,19 +804,26 @@ def _process_entry(entry, base, dry_run, health_timeout):
     if proc is None or proc.returncode != 0:
         _docker(['start', name], timeout=60)
         return dict(base, status='failed', reason='failed to rename container; original restarted')
-    failure = _replace_container(name, plan, image)
+    failure = None
     detail = ''
-    if failure is None:
-        ok, detail = _wait_healthy(name, health_timeout)
-        if not ok:
-            failure = detail
+    try:
+        failure = _replace_container(name, plan, image)
+        if failure is None:
+            ok, detail = _wait_healthy(name, health_timeout)
+            if not ok:
+                failure = detail
+    except Exception as error:  # noqa: BLE001 - any failure after rename must roll back
+        failure = 'unexpected error: %s' % error
     if failure is None:
         cleaned = _docker(['rm', '-f', old_name], timeout=120)
         reason = 'recreated; ' + detail
         if cleaned is None or cleaned.returncode != 0:
             reason += '; warning: previous container %s not removed' % old_name
         return dict(base, status='updated', reason=reason)
-    errors = _rollback(name, old_name)
+    try:
+        errors = _rollback(name, old_name)
+    except Exception as error:  # noqa: BLE001
+        errors = ['rollback error: %s' % error]
     if errors:
         return dict(base, status='failed', reason='%s; rollback failed: %s' % (failure, '; '.join(errors)))
     return dict(base, status='rolled_back', reason=failure)
@@ -782,6 +852,8 @@ def auto_update(targets=(), dry_run=False, timeout=30, health_timeout=60):
                     outcome = _process_entry(entry, base, dry_run, health_timeout)
                 except CheckError as error:
                     outcome = dict(base, status='failed', reason=str(error))
+                except Exception as error:  # noqa: BLE001
+                    outcome = dict(base, status='failed', reason='unexpected error: %s' % error)
             results.append(outcome)
             summary[outcome['status']] += 1
         summary['total'] = len(results)
