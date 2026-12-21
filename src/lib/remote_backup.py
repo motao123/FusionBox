@@ -450,6 +450,9 @@ for reg in "$REG_DIR"/*.json; do
   rm -f "$archive"
 done
 __INCLUDE_BLOCK__(( found || found_include )) || log_line "no registered compose projects"
+if [[ "$rc" -ne 0 ]]; then
+  "$FUSION_BIN" system notify send --title "FusionBox backup schedule failed" "One or more backup tasks failed; see $LOG" >>"$LOG" 2>&1 || true
+fi
 exit "$rc"
 """
     include_block = ''

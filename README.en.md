@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.71.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.72.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.71.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.72.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -203,14 +203,14 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.71.0**
+> Current version **v1.72.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **Public roadmap and community channels**: added `ROADMAP.md` at the repository root (near-term priorities, explicit non-goals and safety boundaries, how to participate); enabled GitHub Discussions for Q&A/ideas/show and tell, with entry links added to README, the user guide, CONTRIBUTING and issue templates
-- **New terminal demo image** `docs/generated/demo-market.svg`: shows managed app install/status, arbitrary-path cloud backup and proxy subscription QR examples, embedded in the bilingual READMEs and `docs/guide.html`
-- Public docs page documents the roadmap and community channels; bilingual README and `release-notes.md` 1.71.0 updated; language packs unchanged at 3478 keys
+- **Unified notification plumbing**: new shared notifier reads the existing `/etc/fusionbox/notify.conf` (Webhook: Feishu/DingTalk/WeCom/ntfy/generic, plus Telegram): `panels docker auto-update` notifies on rollback or failure (`--no-notify` disables it), `proxy user enforce` notifies when over-quota users are disabled, and `cloud-backup schedule` notifies on scheduled failures through `system notify send`; `system notify send` supports manual sends (`--stdin` / `--json`)
+- **New `fusionbox system tasks [--json] [--lines N]`**: overview of health check, resource alerts, traffic guard, cloud backup, proxy quota, Docker auto-update, DDNS, Cloudflare guard, self-update, rsync and dynamically discovered `/etc/cron.d/fusionbox-*` tasks, including install state, schedule expression, latest status/time and log tails
+- Public docs page documents notifications and the task overview; bilingual README and `release-notes.md` 1.72.0 updated; language packs 3478 -> 3483 keys (+5)
 
 ---
 
@@ -333,6 +333,7 @@ fusionbox system reinstall       # One-shot OS reinstall (TTY only, YES gate, ir
 fusionbox system health-check    # Scheduled health check (install/uninstall/status/run)
 fusionbox system audit            # Read-only security baseline audit (--json; --save/--history)
 fusionbox system alerts           # Certificate expiry and disk trend reminders (--json)
+fusionbox system tasks --json     # Scheduled task status and log overview (--lines N for log tails)
 fusionbox system sshkey          # SSH key management
 fusionbox system firewall        # Firewall management
 fusionbox system cron            # Cron job management

@@ -3552,3 +3552,10 @@ MSG_PROXY_0231="--qr/--png 不能与 -o/--output 同时使用"
 # ---- v1.68.0 cloud-backup arbitrary paths ----
 MSG_PANEL_0712="  push-path <本地文件|目录> <remote:目录>  打包为 tar.gz 并上传（任意文件/目录备份）"
 MSG_PANEL_0713="说明: push-path 归档保留权限与符号链接，临时归档 0600 校验大小后改名；schedule --include 可重复指定绝对路径，远端保存到 <remote>/_includes/<标签>/ 并按 --keep 清理；敏感文件请确保远端私有/加密。"
+
+# ---- v1.72.0 scheduled task overview + notify send ----
+MSG_SYS_2246="  fusionbox system tasks          定时任务状态与日志概览 (--json / --lines N)"
+MSG_SYS_2247="定时任务概览"
+MSG_SYS_2248="用法: fusionbox system tasks [--json] [--lines N]（列出 FusionBox 各定时任务的安装状态、计划表达式、最近状态与日志末尾；--lines 0-200，默认 5）"
+MSG_SYS_2249="  fusionbox system notify send --title <标题> <正文>  发送一条通知到已配置的 Webhook/Telegram（可用 --stdin 从标准输入读取正文）"
+MSG_SYS_2250="系统通知"

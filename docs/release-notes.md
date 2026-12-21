@@ -6,6 +6,19 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.72.0
+
+- **统一通知联动**：新增共享通知分发器，读取既有 `/etc/fusionbox/notify.conf`（Webhook：飞书/钉钉/
+  企业微信/ntfy/通用 JSON，以及 Telegram）。`fusionbox panels docker auto-update` 在回滚或失败时发送
+  通知（`--no-notify` 可关闭）；`fusionbox proxy user enforce` 禁用超配额用户时发送通知；云备份定时任务
+  失败时通过 `fusionbox system notify send` 发送失败提示；`system notify send` 也可用于手动或脚本发送
+  通知（支持 `--stdin` 与 `--json`）。
+- **新增定时任务概览 `fusionbox system tasks [--json] [--lines N]`**：汇总健康巡检、资源告警、流量守护、
+  云备份、代理配额、Docker 自动更新、DDNS、Cloudflare 守护、自更新、rsync 以及动态发现的
+  `/etc/cron.d/fusionbox-*` 任务，显示安装状态、计划表达式、最近状态/时间与日志末尾，便于统一查看
+  定时任务健康度与排障。
+- 文档：README 双语速查与最近更新、`docs/guide.html` 自动化章节补充任务概览与通知联动说明。
+
 ## v1.71.0
 
 - **公开路线图与社区入口**：新增仓库根目录 `ROADMAP.md`，说明近期优先、明确不做与安全边界以及参与方式；

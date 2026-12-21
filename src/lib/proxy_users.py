@@ -13,6 +13,7 @@ import tempfile
 import time
 import uuid
 
+import ops_notify
 import qr_code
 
 NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$')
@@ -666,7 +667,7 @@ def cmd_snapshot(paths, args, json_output):
     return 0
 
 
-def cmd_enforce(paths, args, json_output):
+def cmd_enforce(paths, args, json_output, notify=True):
     if args:
         raise ValueError('enforce takes no arguments')
     meta = _load_meta(paths)
@@ -722,6 +723,16 @@ def cmd_enforce(paths, args, json_output):
     _save_meta(paths, meta)
     result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'proxy-users', 'subaction': 'enforce',
               'changed': True, 'checked': len(rows), 'disabled': disabled}
+    if notify:
+        try:
+            names = ', '.join('%s/%s' % (item['node'], item['user']) for item in disabled[:10])
+            if len(disabled) > 10:
+                names += ' ...'
+            result['notify'] = ops_notify.notify_event(
+                'Proxy quota exceeded',
+                'disabled %d over-quota user(s): %s' % (len(disabled), names))
+        except Exception:  # noqa: BLE001
+            result['notify'] = None
     if json_output:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     else:
@@ -827,6 +838,8 @@ def main(argv=None):
     parser.add_argument('--qr', action='store_true', help='Render the link as a QR code (link)')
     parser.add_argument('--ascii', action='store_true', help='Render QR with ASCII characters (implies --qr)')
     parser.add_argument('--png', default=None, help='Also save QR PNG to FILE (0600, implies --qr)')
+    parser.add_argument('--no-notify', action='store_true',
+                        help='Do not send Webhook/Telegram notifications when enforce disables users')
     parser.add_argument('--json', action='store_true', help='Machine-readable JSON output')
     parsed = parser.parse_args(argv)
     paths = _paths()
@@ -853,7 +866,7 @@ def main(argv=None):
         if parsed.action == 'reset':
             return cmd_reset(paths, parsed.args, parsed.json)
         if parsed.action == 'enforce':
-            return cmd_enforce(paths, parsed.args, parsed.json)
+            return cmd_enforce(paths, parsed.args, parsed.json, notify=not parsed.no_notify)
         if parsed.action == 'snapshot':
             return cmd_snapshot(paths, parsed.args, parsed.json)
         if parsed.action == 'reconcile':
