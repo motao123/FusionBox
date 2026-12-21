@@ -513,6 +513,8 @@ def main(argv=None):
         result = server_url()
         target = result['links_url'] if args.links else result['url']
         qr_result = None
+        if args.links:
+            result['selected_url'] = target
         if qr_active:
             try:
                 qr_result, qr_data = qr_code.build_qr(target, ascii_mode=args.ascii, png=args.png)
@@ -521,8 +523,6 @@ def main(argv=None):
             except (OSError, ValueError) as error:
                 raise SubServerError('failed to write PNG: ' + str(error))
             result['qr'] = qr_data
-            if args.links:
-                result['selected_url'] = target
         if args.json:
             print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         elif qr_result is not None:
