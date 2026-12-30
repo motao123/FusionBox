@@ -3482,10 +3482,10 @@ MSG_SYS_2242="  fusionbox system audit          Read-only security baseline audi
 MSG_SYS_2243="Security baseline audit"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
-MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule>  rclone cloud backup (status/upload/download/list/prune/archive/schedule)"
+MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|verify|restore|schedule>  rclone cloud backup (status/upload/download/list/prune/archive/verify/restore/schedule)"
 MSG_PANEL_0693="  fusionbox panels docker update-check [CONTAINER...] [--json]  Compare image digests with the registry (update check)"
 MSG_PANEL_0694="Cloud backup targets (rclone)"
-MSG_PANEL_0695="Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule> [args] [--json]"
+MSG_PANEL_0695="Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|verify|restore|schedule> [args] [--json]"
 MSG_PANEL_0696="  status                          Show rclone availability and configured remotes (names only)"
 MSG_PANEL_0697="  push <local-file> <remote:path> Upload one file: temp name -> verify size -> rename (cleanup on failure)"
 MSG_PANEL_0698="  pull <remote:path> <local-file> Download one file: temp file -> verify size -> atomic replace (0600)"
@@ -3550,8 +3550,11 @@ MSG_PROXY_0230="Proxy QR code"
 MSG_PROXY_0231="--qr/--png cannot be combined with -o/--output"
 
 # ---- v1.68.0 cloud-backup arbitrary paths ----
-MSG_PANEL_0712="  push-path <local-file|dir> <remote:dir>  Archive as tar.gz and upload (arbitrary file/dir backup)"
-MSG_PANEL_0713="Note: push-path archives keep modes and symlinks; the 0600 temp archive is size-verified before rename. schedule --include accepts repeated absolute paths and stores them under <remote>/_includes/<label>/ pruned by --keep; use a private/encrypted remote for sensitive files."
+MSG_PANEL_0712="  push-path <local-file|dir> <remote:dir>  Archive as tar.gz and upload (arbitrary file/dir backup; hard links become regular files, unsupported entries are skipped and counted)"
+MSG_PANEL_0713="Note: push-path archives keep modes and safe relative symlinks; hard links become regular files while sockets/devices/FIFOs, absolute/escaping symlinks and names with backslashes/control characters/non-UTF-8 bytes are skipped and counted in skipped. The 0600 temp archive is self-verified before upload and is not uploaded on failure. schedule --include accepts repeated absolute paths and stores them under <remote>/_includes/<label>/ pruned by --keep; use a private/encrypted remote for sensitive files."
+MSG_PANEL_0714="  verify <remote:file> [--sha256 HEX]  Download and verify a remote backup: size, SHA-256, tar.gz integrity, member safety and resource limits; non-archive files require --sha256; --max-bytes/--max-members adjust limits"
+MSG_PANEL_0715="  restore <remote:file> <target-dir> --confirm [--sha256 HEX] [--preserve-owner]  Safely restore a push-path archive into a new or empty directory; never overwrites, does not touch current config or restore Compose projects; --max-bytes/--max-members adjust limits"
+MSG_PANEL_0716="Note: restore stages in 0700 under the target parent and activates atomically; the archive top-level directory is kept under target, a new target gets mode 0700 (an existing empty target keeps its mode). Modes and mtimes are preserved, current ownership is kept unless --preserve-owner is given, and setuid/setgid are stripped. Absolute paths, .., symlink ancestors/chained escapes/cycles, hard links, devices/FIFOs/sparse files and duplicate members are rejected. When root, the target parent and all ancestors must be root-owned and not group/other writable (root-owned sticky directories are allowed). Without --sha256, verification proves structure and member safety only, not that a remote file was not replaced."
 
 # ---- v1.72.0 scheduled task overview + notify send ----
 MSG_SYS_2246="  fusionbox system tasks          Scheduled task status and log overview (--json / --lines N)"

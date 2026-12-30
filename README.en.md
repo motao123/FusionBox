@@ -6,7 +6,7 @@
 
 9 modules · 75-application software market · managed application lifecycle · every step can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.72.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.73.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -55,7 +55,7 @@ One-click scripts are everywhere; what makes FusionBox different is **that it do
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.72.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.73.0
 
 # 2. Enter the main menu, or call a module command directly (install also creates the shortcuts fb / FB)
 fusionbox
@@ -203,14 +203,15 @@ CI only does static checks (see below), and both repos (GitHub / CNB) use the sa
 
 ## Recent Changes
 
-> Current version **v1.72.0**
+> Current version **v1.73.0**
 
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary of the new version; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (keeping reverse chronological order). -->
 
-- **Unified notification plumbing**: new shared notifier reads the existing `/etc/fusionbox/notify.conf` (Webhook: Feishu/DingTalk/WeCom/ntfy/generic, plus Telegram): `panels docker auto-update` notifies on rollback or failure (`--no-notify` disables it), `proxy user enforce` notifies when over-quota users are disabled, and `cloud-backup schedule` notifies on scheduled failures through `system notify send`; `system notify send` supports manual sends (`--stdin` / `--json`)
-- **New `fusionbox system tasks [--json] [--lines N]`**: overview of health check, resource alerts, traffic guard, cloud backup, proxy quota, Docker auto-update, DDNS, Cloudflare guard, self-update, rsync and dynamically discovered `/etc/cron.d/fusionbox-*` tasks, including install state, schedule expression, latest status/time and log tails
-- Public docs page documents notifications and the task overview; bilingual README and `release-notes.md` 1.72.0 updated; language packs 3478 -> 3483 keys (+5)
+- **Remote backup verification `cloud-backup verify`**: downloads a remote backup to a 0600 temp file, checks size and SHA-256 (`--sha256` optional), validates gzip/tar integrity and member safety (absolute paths, `..`, chained/cyclic symlinks, hard links, devices/FIFOs, sparse files, duplicate members); `--max-bytes`/`--max-members` bound declared regular-file bytes and member count (default 256 GiB / 500000; use lower values for untrusted remotes); non-archive files require `--sha256`; an expected checksum mismatch exits non-zero
+- **Safe restore `cloud-backup restore`**: restores a `push-path` archive into a new or empty directory (`--confirm` required, target parent must exist; never overwrites or modifies existing files/config; when running as root the target parent and ancestors must be root-owned and not group/other writable, root-owned sticky directories are allowed); keeps the archive top-level directory under target and creates a new target with mode 0700; stages in 0700 under the target parent, writes members exclusively, preserves modes and mtimes (`--preserve-owner` keeps numeric ownership, setuid/setgid stripped), activates atomically after validation and cleans up on failure; not for restoring Compose projects
+- **`push-path` production aligned with verification**: hard links become regular files; sockets/devices/FIFOs, absolute/escaping symlinks and names with backslashes/control characters/non-UTF-8 bytes are skipped and counted in `skipped` (`skipped_special`/`skipped_links`/`skipped_names`); archives are self-verified before upload and never uploaded on failure; older archives containing such members are reported as not safely restorable by the new verification and must be regenerated or handled manually
+- Public docs page documents verification and safe restore; bilingual README and `release-notes.md` 1.73.0 updated; language packs 3483 -> 3486 keys (+3)
 
 ---
 
@@ -258,6 +259,8 @@ fusionbox panels docker auto-update [--dry-run] [--json]  # Update outdated imag
 fusionbox panels cloud-backup push <FILE> <remote:path>  # rclone cloud backup targets (status/push/pull/list)
 fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site backup of registered projects (--hour / --keep / --include)
 fusionbox panels cloud-backup push-path /etc/fusionbox r2:mybucket/fusionbox  # Archive any file/dir as tar.gz and upload
+fusionbox panels cloud-backup verify <REMOTE:FILE> [--sha256 <HEX>]  # Download and verify SHA-256, tar.gz integrity and member safety
+fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm  # Safely restore into a new or empty directory (no overwrite)
 fusionbox network ddns run --json  # Cloudflare DDNS updater (set/show/install/status/off)
 fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel one-click install (systemd)
 fusionbox market managed outdated [--json]  # Check managed apps for catalog updates
