@@ -6,6 +6,16 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.75.1
+
+本次为帮助与文档文案补丁，功能与 v1.74.0 相同，无行为变更，无需迁移或额外操作。
+
+- **统一恢复演练 `--dry-run` 的帮助与文档口径**：`--help`、用户指南、中英语言包与发布说明不再使用“不写文件 /
+  writes nothing”的简写，统一说明：不创建目标或暂存；归档会下载到私有临时目录并在退出时清理；这是预检，
+  不验证目标实际可写、rename/chown 等运行期条件。
+- **无行为变更**：`restore --dry-run` 的校验、目标检查、JSON 输出与退出码保持不变；仅同步帮助、语言包与文档文案。
+- 承接 v1.75.0 的 README 改版与事实校正；完整历史见各版本小节。
+
 ## v1.75.0
 
 本次为文档改版，功能与 v1.74.0 相同，无破坏性变更；升级后命令与配置保持不变。
@@ -31,9 +41,10 @@
   （无 manifest）继续支持校验与恢复，结果
   会标记 `integrity_verified=false`；重要恢复仍建议用 `--sha256` 固定整个归档的摘要。
 - **新增恢复演练 `fusionbox panels cloud-backup restore <remote:file> <target-dir> --confirm --dry-run`**：只做归档与
-  manifest 校验、目标与父目录安全检查、磁盘/inode 余量检查并输出恢复统计，不创建目标、不写入文件、不留暂存目录；
-  `--json` 返回 `dry_run=true` / `would_restore=true` 与 `free_bytes`。这是预检，不验证目标实际可写、staging 创建或
-  rename/chown 等运行期条件，不能保证真实恢复必然成功。
+  manifest 校验、目标与父目录安全检查、磁盘/inode 余量检查并输出恢复统计，不创建目标或暂存；归档会下载到私有临时
+  目录并在退出时清理。
+  `--json` 返回 `dry_run=true` / `would_restore=true` 与 `free_bytes`。这是预检，不验证目标实际可写、rename/chown 等
+  运行期条件，不能保证真实恢复必然成功。
 - **共享安全归档内核**：把成员类型/路径/链感知符号链接校验、资源上限、有界 gzip 读取、manifest 校验与安全解包集中到
   共享模块，云备份、系统备份与 Compose 备份复用同一套规则，降低多份安全校验实现产生分歧的风险。
 - 文档：README 双语速查与最近更新、`docs/guide.html` 与 `docs/release-notes.md` 更新。

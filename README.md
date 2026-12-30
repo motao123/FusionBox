@@ -8,7 +8,7 @@
 
 9 大模块 · 75 款软件市场 · 22 个受管条目 · 双语 3486 键 · 关键变更可回滚
 
-[![version](https://img.shields.io/badge/version-1.75.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.75.1-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -102,7 +102,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.75.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.75.1
 
 # 常用入口（安装同时创建快捷命令 fb / FB）
 fusionbox                         # 进入交互主菜单
@@ -240,7 +240,7 @@ fusionbox completion bash             # 输出 bash 补全脚本
 
 ## 质量与验证
 
-> 当前代码与 v1.74.0 功能相同；本节数据来自 v1.74.0 最终提交的本地/服务器回归，以及 1.75.0 文档改版的静态门禁。历史真机验收基线单独标注，不冒充当前结论。
+> 当前代码与 v1.74.0 功能相同；本节数据来自 v1.74.0 最终提交的本地/服务器回归，以及 1.75.1 帮助与文档文案更新后的门禁复测。历史真机验收基线单独标注，不冒充当前结论。
 
 | 验证层 | 当前结论 |
 |---|---|
@@ -275,13 +275,13 @@ CI 只做静态检查（GitHub / CNB 同一口径）：脚本语法、Python 字
 
 ## 最近更新
 
-> 当前版本 **v1.75.0**
+> 当前版本 **v1.75.1**
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；完整历史段落归档到维护者变更记录（保持时间倒序）。 -->
 
-- **README 全面改版**：参考 Coolify、Nezha Monitoring、Komari、1Panel、Uptime Kuma 等开源项目的信息架构，新增「FusionBox 是什么」「核心能力」「演示」「质量与验证」「参与贡献」等分区，重排徽章、目录、快速开始、升级与卸载入口，让新读者在第一屏看懂定位、适用人群和下一步
-- **事实与口径校正**：受管应用清单补全为 22 个条目（10 个内置 + 12 个声明式，含声明式示例与不可安装安全夹具）；质量数据更新为 `run_checks` 257/257、comprehensive bash 3 + Python 57、manifest/restore 等专项与真实 rclone 端到端 59/59；i18n 3486 键；历史 v1.43.10 数据单独标注为历史基线
-- **品牌视觉与文档入口**：新增终端图标 `docs/generated/logo.svg` 与备份校验/恢复演练演示图 `docs/generated/demo-backup.svg`；统一文档、路线图、发布记录、Discussions、Issues、贡献指南与安全策略入口；功能与 v1.74.0 相同，无破坏性变更
+- **统一恢复演练 `--dry-run` 的帮助与文档**：`cloud-backup restore --dry-run` 的 `--help`、用户指南、中英语言包与发布说明统一说明「预检不创建目标或暂存；归档会下载到私有临时目录并在退出时清理；不验证目标实际可写、rename/chown 等运行期条件」，与 README 的诚实边界一致
+- **移除旧的「不写文件 / writes nothing」简写**：帮助与文档不再暗示演练完全不产生临时文件；真实行为在 CLI 帮助、指南与发布说明中一次说清
+- 功能与 v1.74.0 相同；本次仅同步帮助、语言包、指南与文档文案，无行为变更、无配置迁移
 
 ---
 
