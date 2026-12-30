@@ -26,6 +26,8 @@
   控制字符/非 UTF-8 名称会跳过并计入 `skipped`（分项 `skipped_special`/`skipped_links`/`skipped_names`）；
   归档打包后先做同套自校验再上传，自校验失败不会上传。升级前生成的旧归档若包含这些成员，新 `verify` 会
   标记为不可安全恢复、`restore` 会拒绝；请用新版 `push-path` 重新生成或人工处理。
+- **ChatGPT 解锁检测上游修复**：原 `missuo/OpenAI-Checker` 仓库及脚本地址已失效，改用持续维护的
+  `liandu2024/OpenAI-Checker` 固定版本 `v2.1.0` 脚本源，解锁检测继续可用。
 - 文档：README 双语速查与最近更新、`docs/guide.html` 云备份小节补充校验与安全恢复说明。
 
 ## v1.72.0

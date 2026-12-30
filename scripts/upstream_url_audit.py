@@ -40,7 +40,7 @@ SELF_PATTERNS = (
 #   * docker.*.run —— PANELS_DOCKER_MIRRORS 里标注「需自行验证」的可选镜像加速源；
 #     官方/阿里云/自定义 URL 均可替代，单个镜像源不可达不影响功能。
 SOFT_URLS = ("www.88sup.com", "docker.m.daocloud.io", "docker.1ms.run")
-URL_RE = re.compile(r"https://[A-Za-z0-9./_?=#%-]+")
+URL_RE = re.compile(r"https://[A-Za-z0-9./_?=#%@-]+")
 TIMEOUT = 15
 
 
