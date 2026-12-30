@@ -788,7 +788,7 @@ def verify_remote(remote, expected_sha256=None, timeout=3600,
                     'error': 'backup exceeds maximum size (%d bytes)' % max_bytes}
         archive = _verify_tar_gzip(local, max_bytes=max_bytes, max_members=max_members) if is_archive else None
         restorable = bool(archive and archive.get('valid') and archive.get('restorable'))
-        integrity_verified = bool(archive and manifest_integrity(archive))
+        integrity_verified = bool(archive and archive.get('valid') and manifest_integrity(archive))
         if archive is None:
             ok = match is True
         else:
