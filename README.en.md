@@ -8,7 +8,7 @@
 
 9 modules · 75-application market · 22 managed entries · 3486 bilingual keys · critical changes can be rolled back
 
-[![version](https://img.shields.io/badge/version-1.75.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.75.1-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#appendix)
@@ -102,7 +102,7 @@ The images below are structural illustrations of real command output; actual val
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # Install / roll back to a specific version (verifies that tag's SHA256SUMS; never falls back)
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.75.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.75.1
 
 # Common entry points (installs the fb / FB shortcuts too)
 fusionbox                         # open the interactive main menu
@@ -240,7 +240,7 @@ The catalog currently holds **22 entries**: 10 built-in templates plus 12 declar
 
 ## Quality & Verification
 
-> The code is functionally identical to v1.74.0; the data below comes from local and server regression on the final v1.74.0 commit plus the static gates for the 1.75.0 documentation revision. Historical real-machine acceptance is labelled separately and never presented as a current result.
+> The code is functionally identical to v1.74.0; the data below comes from local and server regression on the final v1.74.0 commit plus the gate re-run after the 1.75.1 help and documentation wording update. Historical real-machine acceptance is labelled separately and never presented as a current result.
 
 | Layer | Current result |
 |---|---|
@@ -275,13 +275,13 @@ CI performs static checks only (same policy on GitHub and CNB): script syntax, P
 
 ## Recent Changes
 
-> Current version **v1.75.0**
+> Current version **v1.75.1**
 
 <!-- Release slot: when the next version ships, replace this section with a 3-5 line summary; archive the replaced full version paragraphs in the maintainer changelog (reverse chronological order). -->
 
-- **README overhaul**: following the information architecture of well-regarded open-source projects such as Coolify, Nezha Monitoring, Komari, 1Panel and Uptime Kuma, added sections for "What Is FusionBox", "Key Features", "Demo", "Quality & Verification" and "Contributing", and refreshed badges, contents, quick start, upgrade and uninstall entry points so a new reader sees the positioning, audience and next step above the fold
-- **Fact and claim corrections**: the managed-app table now lists all 22 entries (10 built-in + 12 declarative, including a declarative example and a non-installable security fixture); quality data updated to `run_checks` 257/257, comprehensive bash 3 + Python 57, dedicated manifest/restore suites and real-rclone end-to-end 59/59; i18n 3486 keys; historical v1.43.10 data is labelled separately as a historical baseline
-- **Brand visuals and entry points**: added the terminal icon `docs/generated/logo.svg` and the backup/restore-rehearsal demo `docs/generated/demo-backup.svg`; unified links to docs, roadmap, release records, Discussions, Issues, contributing guide and security policy; functionality is unchanged from v1.74.0 with no breaking changes
+- **Consistent help and docs for restore rehearsal `--dry-run`**: the `--help` text, user guide, bilingual language packs and release notes for `cloud-backup restore --dry-run` now all state "the preflight creates neither the target nor staging; the archive is downloaded to a private temporary directory and cleaned up on exit; it cannot prove the target is writable or that rename/chown will succeed", matching the README's honest boundaries
+- **Removed the old "writes nothing" shorthand**: help and docs no longer imply that the rehearsal produces no temporary files; the real behavior (private temporary download, cleanup on exit, target untouched) is stated consistently in CLI help, the guide and release notes
+- Functionality is unchanged from v1.74.0; this release only aligns help, language-pack, guide and documentation wording, with no behavior or configuration migration
 
 ---
 
