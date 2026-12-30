@@ -352,9 +352,18 @@ def read_tar_gzip(path, callback, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAU
             with tarfile.open(fileobj=bounded, mode='r:') as archive:
                 members = []
                 total = 0
+                manifest_seen = False
                 for member in archive:
                     is_manifest = isinstance(member.name, str) and member.name == MANIFEST_MEMBER
-                    if not is_manifest:
+                    if is_manifest:
+                        if manifest_seen:
+                            raise ArchiveInvalid('duplicate archive manifest')
+                        manifest_seen = True
+                        size = getattr(member, 'size', None)
+                        if member_kind(member) != 'file' or not isinstance(size, int) \
+                                or size < 0 or size > MAX_MANIFEST_BYTES:
+                            raise ArchiveInvalid('invalid manifest member')
+                    else:
                         if len(members) >= max_members:
                             raise ArchiveInvalid('archive exceeds maximum member count (%d)' % max_members)
                         if member_kind(member) == 'file':
