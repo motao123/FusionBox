@@ -8,12 +8,12 @@
   <circle cx="43" cy="22" r="5.5" fill="#fbbf24"/>
   <circle cx="62" cy="22" r="5.5" fill="#34d399"/>
   <text x="360" y="27" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#94a3b8">fusionbox — backup manifest v2 &amp; restore rehearsal</text>
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#e2e8f0">
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#e2e8f0">
     <text x="24" y="74"><tspan fill="#38bdf8">$</tspan> fusionbox panels cloud-backup push-path /etc/fusionbox r2:fb --json</text>
     <text x="24" y="96" fill="#86efac">{"manifest_version": 2, "entries": 7, "restorable": true, "verified": true}</text>
-    <text x="24" y="132"><tspan fill="#38bdf8">$</tspan> fusionbox panels cloud-backup verify r2:fb/fb-20261230.tar.gz --sha256 &lt;HEX&gt; --json</text>
+    <text x="24" y="132"><tspan fill="#38bdf8">$</tspan> fusionbox panels cloud-backup verify r2:fb/fb.tar.gz --sha256 &lt;HEX&gt; --json</text>
     <text x="24" y="154" fill="#e2e8f0">{"ok": true, "integrity_verified": true, "restorable": true}</text>
-    <text x="24" y="190"><tspan fill="#38bdf8">$</tspan> fusionbox panels cloud-backup restore r2:fb/fb-20261230.tar.gz /root/out --confirm --dry-run --json</text>
+    <text x="24" y="190"><tspan fill="#38bdf8">$</tspan> fusionbox panels cloud-backup restore r2:fb/fb.tar.gz /root/out --confirm --dry-run --json</text>
     <text x="24" y="212" fill="#93c5fd">{"dry_run": true, "would_restore": true, "entries": 7, "free_bytes": 204390031360}</text>
     <text x="24" y="250" fill="#64748b">manifest v2 · per-file SHA-256 + metadata · tamper detection · dry-run writes nothing</text>
     <text x="24" y="286"><tspan fill="#34d399">$</tspan> <tspan fill="#64748b">_</tspan></text>
