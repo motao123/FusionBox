@@ -340,7 +340,9 @@ def _collect_backup_entries(source):
             skipped['names'] += 1
             return
         entry = {'path': path, 'name': clean, 'kind': kind, 'stat': info,
-                 'size': info.st_size if kind == 'file' else 0, 'linkname': ''}
+                 'size': info.st_size if kind == 'file' else 0, 'linkname': '',
+                 'mode': stat.S_IMODE(info.st_mode) & 0o1777,
+                 'uid': info.st_uid, 'gid': info.st_gid, 'mtime': int(info.st_mtime)}
         if kind == 'symlink':
             try:
                 target = os.readlink(path)
@@ -788,7 +790,8 @@ def verify_remote(remote, expected_sha256=None, timeout=3600,
                     'error': 'backup exceeds maximum size (%d bytes)' % max_bytes}
         archive = _verify_tar_gzip(local, max_bytes=max_bytes, max_members=max_members) if is_archive else None
         restorable = bool(archive and archive.get('valid') and archive.get('restorable'))
-        integrity_verified = bool(archive and archive.get('valid') and manifest_integrity(archive))
+        integrity_verified = bool(archive and archive.get('valid') and archive.get('restorable')
+                                  and manifest_integrity(archive))
         if archive is None:
             ok = match is True
         else:
@@ -1157,8 +1160,12 @@ def _print_verify_text(result):
             print('Restorable: yes')
         manifest = archive.get('manifest') or {}
         if manifest.get('present'):
-            print('Manifest: v%s (%d entries; per-file SHA-256 verified)' % (
-                manifest.get('version'), manifest.get('entries', 0)))
+            if manifest.get('hashes_verified'):
+                print('Manifest: v%s (%d entries; per-file SHA-256 and metadata verified)' % (
+                    manifest.get('version'), manifest.get('entries', 0)))
+            else:
+                print('Manifest: v%s (%d entries; hashes not verified because archive is not safely restorable)' % (
+                    manifest.get('version'), manifest.get('entries', 0)))
         else:
             print('Manifest: none (legacy archive; per-file hashes unavailable)')
     print('Verification OK.' if result['ok'] else 'Verification FAILED.')

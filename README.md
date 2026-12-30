@@ -207,8 +207,8 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **路径备份逐文件校验清单（manifest v2）**：`push-path` 在归档内附带 `manifest v2`，记录每个普通文件的 SHA-256/大小、符号链接目标与跳过统计；`verify` 与 `restore` 强制校验逐文件哈希与清单一致性，内容被篡改或清单不符时拒绝；旧归档（无 manifest）继续兼容并在结果中标记 `integrity_verified=false`
-- **恢复演练 `restore --dry-run`**：在 `--confirm` 下只做归档/清单校验、目标与父目录安全检查、磁盘/inode 余量检查并输出恢复统计，不创建目标、不写文件、不留暂存；文本与 `--json` 均明确 `dry_run=true`
+- **路径备份逐文件校验清单（manifest v2）**：`push-path` 在归档内附带 `manifest v2`，记录每个普通文件的 SHA-256/大小及条目 mode/uid/gid/mtime、符号链接目标与跳过统计；`verify` 与 `restore` 强制校验逐文件哈希、元数据与清单一致性，内容被篡改或清单不符时拒绝；旧归档（无 manifest）继续兼容并在结果中标记 `integrity_verified=false`
+- **恢复演练 `restore --dry-run`**：在 `--confirm` 下只做归档/清单校验、目标与父目录安全检查、磁盘/inode 余量检查并输出恢复统计，不创建目标、不写文件、不留暂存；文本与 `--json` 均明确 `dry_run=true`（演练为预检，不验证目标实际可写或 rename 等运行期条件）
 - **共享安全归档内核 `safe_archive.py`**：把成员类型/路径/链感知符号链接校验、资源上限、有界 gzip 读取、manifest 校验与安全解包集中到共享模块，cloud-backup 与系统备份（`archive.py`）、Compose 备份（`compose_backup.py`）共同复用，避免多套安全规则漂移
 - 文档/版本：README 双语、`docs/guide.html` 与 `release-notes.md` 1.74.0 同步；语言包 3486 键不变（更新 verify/restore 帮助）
 

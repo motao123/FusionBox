@@ -3552,9 +3552,9 @@ MSG_PROXY_0231="--qr/--png 不能与 -o/--output 同时使用"
 # ---- v1.68.0 cloud-backup arbitrary paths ----
 MSG_PANEL_0712="  push-path <本地文件|目录> <remote:目录>  打包为 tar.gz 并上传（任意文件/目录备份；附带 manifest v2 逐文件 SHA-256；硬链接按普通文件保存，不支持的条目跳过并计数）"
 MSG_PANEL_0713="说明: push-path 归档保留权限与安全相对符号链接，并附带 manifest v2 逐文件 SHA-256 清单；硬链接按普通文件保存，socket/设备/FIFO、绝对/越界符号链接、含反斜杠/控制字符/非 UTF-8 名称会跳过并计入 skipped；临时归档 0600，打包后先自校验再上传，失败不上传。schedule --include 可重复指定绝对路径，远端保存到 <remote>/_includes/<标签>/ 并按 --keep 清理；敏感文件请确保远端私有/加密。"
-MSG_PANEL_0714="  verify <remote:路径> [--sha256 HEX]  下载并校验远端备份：大小、SHA-256、tar.gz 完整性、manifest v2 逐文件哈希、成员安全与资源上限；旧归档无 manifest 仍兼容；非归档文件必须提供 --sha256；--max-bytes/--max-members 可调上限"
+MSG_PANEL_0714="  verify <remote:路径> [--sha256 HEX]  下载并校验远端备份：大小、SHA-256、tar.gz 完整性、manifest v2 逐文件哈希与元数据、成员安全与资源上限；旧归档无 manifest 仍兼容；非归档文件必须提供 --sha256；--max-bytes/--max-members 可调上限"
 MSG_PANEL_0715="  restore <remote:文件> <目标目录> --confirm [--sha256 HEX] [--preserve-owner] [--dry-run]  将 push-path 归档安全恢复到新建或空目录；--dry-run 仅校验不写入；拒绝覆盖、不修改现有配置；仅解包文件，不恢复 Compose 项目；--max-bytes/--max-members 可调上限"
-MSG_PANEL_0716="说明: restore 在目标父目录内以 0700 暂存并原子激活；目标下保留归档顶层目录，新建目标权限 0700（已有空目录保留原权限）。保留权限与 mtime，默认不保留属主（--preserve-owner 保留数值 uid/gid），忽略 setuid/setgid；拒绝绝对路径、..、符号链接祖先/链式越界/循环链接、硬链接、设备/FIFO/稀疏文件与重复成员。root 运行时目标父目录及上级须为 root 拥有且非组/其他可写（root 拥有的 sticky 目录允许）。新归档 restore 强制校验 manifest v2 逐文件哈希，旧归档（无 manifest）兼容但无逐文件哈希；--dry-run 仅校验并检查目标/空间，不创建目标或暂存。未提供 --sha256 时仅能确认结构与成员安全，不能防止远端内容被替换。"
+MSG_PANEL_0716="说明: restore 在目标父目录内以 0700 暂存并原子激活；目标下保留归档顶层目录，新建目标权限 0700（已有空目录保留原权限）。保留权限与 mtime，默认不保留属主（--preserve-owner 保留数值 uid/gid），忽略 setuid/setgid；拒绝绝对路径、..、符号链接祖先/链式越界/循环链接、硬链接、设备/FIFO/稀疏文件与重复成员。root 运行时目标父目录及上级须为 root 拥有且非组/其他可写（root 拥有的 sticky 目录允许）。新归档 restore 强制校验 manifest v2 逐文件哈希与元数据，旧归档（无 manifest）兼容但无逐文件哈希；--dry-run 仅做预检（不验证目标实际可写/rename 等运行期条件），不创建目标或暂存。未提供 --sha256 时仅能确认结构与成员安全，不能防止远端内容被替换。"
 
 # ---- v1.72.0 scheduled task overview + notify send ----
 MSG_SYS_2246="  fusionbox system tasks          定时任务状态与日志概览 (--json / --lines N)"

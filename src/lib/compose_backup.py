@@ -16,7 +16,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import remote_backup as rb
 from backup_jobs import atomic
-from safe_archive import member_kind, sanitize_member_name
+from safe_archive import legacy_member_kind, validate_legacy_member_name
 
 BASE = Path('/var/lib/fusionbox/compose-projects')
 OWNER = 'fusionbox-compose-v1'
@@ -273,8 +273,8 @@ def db_verify(source, record, services):
     with tarfile.open(source, 'r:gz') as archive:
         names = set()
         for member in archive.getmembers():
-            kind = member_kind(member)
-            clean, problem = sanitize_member_name(member.name, kind)
+            kind = legacy_member_kind(member)
+            clean, problem = validate_legacy_member_name(member.name, kind)
             if kind != 'file' or problem or clean != member.name or member.name in names:
                 raise ValueError('Unsafe database dump archive member')
             names.add(member.name)
@@ -452,8 +452,8 @@ def verify(source, record, data, paths):
     with tarfile.open(source, 'r:gz') as archive:
         names = set()
         for member in archive.getmembers():
-            kind = member_kind(member)
-            clean, problem = sanitize_member_name(member.name, kind)
+            kind = legacy_member_kind(member)
+            clean, problem = validate_legacy_member_name(member.name, kind)
             if kind not in ('file', 'directory') or problem or clean != member.name or member.name in names:
                 raise ValueError('Unsafe archive member')
             names.add(member.name)

@@ -9,12 +9,14 @@
 ## v1.74.0
 
 - **路径备份新增逐文件校验清单（manifest v2）**：`fusionbox panels cloud-backup push-path` 现在会在归档内附带 manifest v2，
-  记录每个普通文件的大小与 SHA-256、符号链接目标、跳过统计；`verify` 与 `restore` 会校验清单与逐文件哈希，内容被
-  篡改、清单条目/哈希/符号链接目标不一致时拒绝。旧版 `push-path` 生成的归档（无 manifest）继续支持校验与恢复，结果
+  记录每个普通文件的大小与 SHA-256、条目 mode/uid/gid/mtime、符号链接目标、跳过统计；`verify` 与 `restore` 会校验清单、
+  逐文件哈希与元数据，内容被篡改、清单条目/哈希/元数据/符号链接目标不一致时拒绝。旧版 `push-path` 生成的归档
+  （无 manifest）继续支持校验与恢复，结果
   会标记 `integrity_verified=false`；重要恢复仍建议用 `--sha256` 固定整个归档的摘要。
 - **新增恢复演练 `fusionbox panels cloud-backup restore <remote:file> <target-dir> --confirm --dry-run`**：只做归档与
   manifest 校验、目标与父目录安全检查、磁盘/inode 余量检查并输出恢复统计，不创建目标、不写入文件、不留暂存目录；
-  `--json` 返回 `dry_run=true` / `would_restore=true` 与 `free_bytes`。
+  `--json` 返回 `dry_run=true` / `would_restore=true` 与 `free_bytes`。这是预检，不验证目标实际可写、staging 创建或
+  rename/chown 等运行期条件，不能保证真实恢复必然成功。
 - **共享安全归档内核**：把成员类型/路径/链感知符号链接校验、资源上限、有界 gzip 读取、manifest 校验与安全解包集中到
   共享模块，云备份、系统备份与 Compose 备份复用同一套规则，降低多份安全校验实现产生分歧的风险。
 - 文档：README 双语速查与最近更新、`docs/guide.html` 与 `docs/release-notes.md` 更新。

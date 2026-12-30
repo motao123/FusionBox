@@ -15,11 +15,10 @@ import os
 import re
 import stat
 import tarfile
-import tempfile
 import time
 import zlib
 from collections import deque
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ARCHIVE_UNSAFE_LIMIT = 50
 DEFAULT_MAX_BYTES = 256 * 1024 * 1024 * 1024
@@ -156,8 +155,36 @@ def member_kind(member):
     return 'special'
 
 
+def legacy_member_kind(member):
+    """Compatibility classifier for older system/Compose backup archives.
+
+    Those formats predate the cloud-backup hardening policy and used
+    member.isfile()/isdir(), which accept GNU sparse/CONTTYPE regular files.
+    """
+    if member.isdir():
+        return 'directory'
+    if member.isfile():
+        return 'file'
+    return 'special'
+
+
+def validate_legacy_member_name(raw, kind):
+    """Name safety used by system/Compose archives before the cloud policy.
+
+    Keeps their historical acceptance of legal Linux names (backslashes,
+    controls, long names, etc.) while still rejecting absolute, '..' and
+    non-normalised member paths.  Cloud backups use sanitize_member_name().
+    """
+    if kind not in ('file', 'directory') or not isinstance(raw, str) or not raw:
+        return None, 'unsupported member'
+    path = PurePosixPath(raw)
+    if path.is_absolute() or '..' in path.parts or str(path) != raw:
+        return None, 'unsafe member path'
+    return raw, None
+
+
 def manifest_default():
-    return {'present': False, 'version': None, 'valid': None, 'entries': 0}
+    return {'present': False, 'version': None, 'valid': None, 'entries': 0, 'hashes_verified': False}
 
 
 def empty_archive_info():
@@ -168,7 +195,7 @@ def empty_archive_info():
 
 def manifest_integrity(info):
     manifest = info.get('manifest') or {}
-    return bool(manifest.get('present') and manifest.get('valid'))
+    return bool(manifest.get('present') and manifest.get('valid') and manifest.get('hashes_verified'))
 
 
 def apply_inspection(info, inspected):
@@ -237,6 +264,9 @@ def inspect_archive_members(members, max_bytes=DEFAULT_MAX_BYTES, max_members=DE
         name, problem = sanitize_member_name(raw_name, kind)
         if problem:
             flag(raw_name or '<unnamed>', problem)
+            continue
+        if name == MANIFEST_MEMBER:
+            flag(name, 'reserved archive manifest name')
             continue
 
         mode = getattr(member, 'mode', None)
@@ -353,6 +383,7 @@ def read_tar_gzip(path, callback, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAU
                 members = []
                 total = 0
                 manifest_seen = False
+                user_count = 0
                 for member in archive:
                     is_manifest = isinstance(member.name, str) and member.name == MANIFEST_MEMBER
                     if is_manifest:
@@ -364,8 +395,9 @@ def read_tar_gzip(path, callback, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAU
                                 or size < 0 or size > MAX_MANIFEST_BYTES:
                             raise ArchiveInvalid('invalid manifest member')
                     else:
-                        if len(members) >= max_members:
+                        if user_count >= max_members:
                             raise ArchiveInvalid('archive exceeds maximum member count (%d)' % max_members)
+                        user_count += 1
                         if member_kind(member) == 'file':
                             size = getattr(member, 'size', 0)
                             if isinstance(size, int) and size > 0:
@@ -420,8 +452,10 @@ def read_manifest(archive, member):
         stream.close()
     try:
         payload = json.loads(bytes(data).decode('utf-8'))
-    except (UnicodeDecodeError, ValueError) as error:
+    except (UnicodeDecodeError, ValueError, RecursionError) as error:
         raise ArchiveInvalid('invalid backup manifest JSON: ' + clean_error_text(error)) from None
+    except MemoryError:
+        raise ArchiveInvalid('backup manifest is too large or complex') from None
     if not isinstance(payload, dict):
         raise ArchiveInvalid('backup manifest must be a JSON object')
     return payload
@@ -445,6 +479,12 @@ def validate_manifest(payload, entries):
         entry = by_name[name]
         if kind != entry['kind']:
             raise ArchiveInvalid('backup manifest type mismatch: ' + safe_label(name))
+        entry_mtime = entry.get('mtime')
+        raw_mtime = raw.get('mtime')
+        if (raw.get('mode') != entry.get('mode') or raw.get('uid') != entry.get('uid')
+                or raw.get('gid') != entry.get('gid') or not isinstance(raw_mtime, (int, float))
+                or entry_mtime is None or int(raw_mtime) != int(entry_mtime)):
+            raise ArchiveInvalid('backup manifest metadata mismatch: ' + safe_label(name))
         if kind == 'file':
             size = raw.get('size')
             digest = raw.get('sha256')
@@ -486,7 +526,9 @@ def build_manifest(label, entries, skipped, created_at=None):
         },
     }
     for entry in entries:
-        item = {'name': entry['name'], 'type': entry['kind']}
+        item = {'name': entry['name'], 'type': entry['kind'],
+                'mode': entry.get('mode', 0), 'uid': entry.get('uid', 0),
+                'gid': entry.get('gid', 0), 'mtime': int(entry.get('mtime') or 0)}
         if entry['kind'] == 'file':
             digest = entry.get('sha256')
             if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
@@ -513,7 +555,7 @@ def verify_tar_gzip(path, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_M
             payload = read_manifest(archive, manifest_member)
             manifest_map = validate_manifest(payload, inspected['entries'])
             info['manifest'] = {'present': True, 'version': MANIFEST_VERSION, 'valid': True,
-                                'entries': len(manifest_map)}
+                                'entries': len(manifest_map), 'hashes_verified': False}
         else:
             info['manifest'] = manifest_default()
         if info['unsafe_total'] == 0:
@@ -532,6 +574,8 @@ def verify_tar_gzip(path, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_M
                         consume_member(stream, entry['size'], entry['name'])
                 finally:
                     stream.close()
+            if manifest_map is not None:
+                info['manifest']['hashes_verified'] = True
         return info
 
     try:
@@ -542,7 +586,7 @@ def verify_tar_gzip(path, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_M
         info['error'] = clean_error_text(error)
         if state['manifest_present']:
             info['manifest'] = {'present': True, 'version': MANIFEST_VERSION, 'valid': False,
-                                'entries': 0, 'error': info['error']}
+                                'entries': 0, 'hashes_verified': False, 'error': info['error']}
     return info
 
 
@@ -674,13 +718,15 @@ def extract_tar_gzip(path, staging, preserve_owner, max_bytes=DEFAULT_MAX_BYTES,
             payload = read_manifest(archive, manifest_member)
             manifest_map = validate_manifest(payload, inspected['entries'])
             info['manifest'] = {'present': True, 'version': MANIFEST_VERSION, 'valid': True,
-                                'entries': len(manifest_map)}
+                                'entries': len(manifest_map), 'hashes_verified': False}
         else:
             info['manifest'] = manifest_default()
         if info['unsafe_total'] == 0:
             if before_extract is not None:
                 before_extract(info)
             extract_members(archive, inspected['entries'], staging, preserve_owner, manifest_map)
+            if manifest_map is not None:
+                info['manifest']['hashes_verified'] = True
         return info
 
     read_tar_gzip(path, callback, max_bytes=max_bytes, max_members=max_members)
