@@ -11,6 +11,9 @@ import sys
 import tarfile
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from safe_archive import legacy_member_kind, validate_legacy_member_name
+
 OWNER = 'fusionbox-system-backup-v2'
 FORMAT = 2
 MANIFEST = 'fusionbox-manifest.json'
@@ -143,9 +146,9 @@ def _manifest(archive, expected_scopes=None):
     members = archive.getmembers()
     names = set()
     for member in members:
-        path = PurePosixPath(member.name)
-        if (member.name in names or path.is_absolute() or '..' in path.parts
-                or str(path) != member.name or not (member.isdir() or member.isfile())):
+        kind = legacy_member_kind(member)
+        clean, problem = validate_legacy_member_name(member.name, kind)
+        if kind not in ('file', 'directory') or problem or clean != member.name or member.name in names:
             raise ValueError('Unsafe or duplicate archive member: ' + member.name)
         names.add(member.name)
     try:
