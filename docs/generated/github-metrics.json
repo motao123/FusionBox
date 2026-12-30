@@ -462,6 +462,26 @@
     },
     {
       "download_count": 2,
+      "name": "FusionBox-v1.73.0.tar.gz",
+      "tag_name": "v1.73.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.74.0.tar.gz",
+      "tag_name": "v1.74.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.75.0.tar.gz",
+      "tag_name": "v1.75.0"
+    },
+    {
+      "download_count": 2,
+      "name": "FusionBox-v1.75.1.tar.gz",
+      "tag_name": "v1.75.1"
+    },
+    {
+      "download_count": 2,
       "name": "FusionBox-v1.8.1.tar.gz",
       "tag_name": "v1.8.1"
     },
@@ -472,5 +492,5 @@
     }
   ],
   "repository": "motao123/FusionBox",
-  "total_downloads": 208
+  "total_downloads": 216
 }
