@@ -6,7 +6,7 @@
 
 **一条命令，接管整台 Linux 服务器**
 
-9 大模块 · 75 款软件市场 · 22 个受管应用 · 双语 3486 键 · 每一步都可回滚
+9 大模块 · 75 款软件市场 · 22 个受管条目 · 双语 3486 键 · 关键变更可回滚
 
 [![version](https://img.shields.io/badge/version-1.75.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
@@ -45,14 +45,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 
 ## FusionBox 是什么
 
-**FusionBox 是面向 Debian / Ubuntu / CentOS / RHEL / Fedora / Alpine 的 SSH 友好 Linux 服务器运维工具箱。** 它把系统管理、网络诊断、建站与证书、Docker 与受管应用、代理、WARP、工作区和集群收进一条命令与一套可回滚、可验证的操作模型。目标不是替代 Web 面板，而是成为「在 SSH 里把服务器管明白」的那张工作台。
+**FusionBox 是面向 Debian / Ubuntu / CentOS / RHEL / Fedora / Alpine 的 SSH 友好 Linux 服务器运维工具箱。** 它把系统管理、网络诊断、建站与证书、Docker 与受管应用、代理、WARP、工作区和集群收进一条命令与一套重视备份、回滚和可验证性的操作模型。目标不是替代 Web 面板，而是成为「在 SSH 里把服务器管明白」的那张工作台。
 
-它适合希望用脚本和终端掌控服务器、又不愿牺牲安全边界的个人开发者、站长与运维团队。相比把命令粘来粘去，FusionBox 把高风险动作做成可演练、可回滚、可 JSON 机读的流程，并为每一步标明验证到了哪一层。
+它适合希望用脚本和终端掌控服务器、又不愿牺牲安全边界的个人开发者、站长与运维团队。相比把命令粘来粘去，FusionBox 把高风险动作做成可预检、可确认、可 JSON 机读的流程，并标明哪些步骤可回滚、哪些破坏性操作不可逆，以及验证到了哪一层。
 
 **设计取舍：**
 
-- **每一步都可回滚。** 改配置先暂存、再备份、写后校验，失败自动回滚——不留下「改了一半」的机器。
-- **拼错命令不会把你关进菜单。** 未知子命令给出可执行的下一步并以退出码 2 结束；交互菜单只在终端里出现，脚本和 CI 不会挂死。
+- **关键变更可回滚。** 改配置先暂存、再备份、写后校验，失败自动回滚——不留下「改了一半」的机器；整盘重装、清理、卸载等破坏性操作会显式确认并标注不可逆范围。
+- **拼错子命令会得到明确提示。** 模块内未知子命令给出可执行的下一步并以退出码 2 结束，不会静默进入菜单；顶层未知命令以退出码 1 结束。无参数打开模块菜单时请使用交互终端。
 - **受管应用数据驱动。** 声明式目录加内置模板，镜像 digest 固定、只暴露 localhost、内存/CPU/PID 限额、真实健康检查、磁盘预检；安装、更新、备份、卸载、重装全生命周期可测。
 - **只声明会被读取的配置。** `config.yaml` 里每个键都对应真实读取点，避免「改了开关却没生效」。
 - **验证结论分档记录。** 本地 mock / 隔离夹具 / 真机实测 / 未验证四档分开标注，不做「应该能行」的承诺。
@@ -73,7 +73,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 - **受管应用生命周期**：`market managed install/status/update/backup/uninstall` 数据驱动，固定镜像 digest、仅 localhost 发布、资源限额、真实健康检查与磁盘预检；多容器应用支持依赖顺序、换镜像与回滚。
 - **自动化与通知**：Docker 镜像自动更新、定时健康巡检、证书/磁盘提醒、代理配额执行、云备份调度统一接入 Webhook / Telegram；`system tasks` 汇总定时任务状态与日志末尾，`system notify send` 可从脚本手动发送通知。
 - **网络、代理与建站**：Xray / v2ray / sing-box 多后端，VLESS / VMess / Trojan / Hysteria2 / TUIC / Shadowsocks；DDNS、Cloudflare Tunnel、测速与解锁检测；LNMP / LAMP、SSL 签发续期、反向代理、L4 转发与站点备份。
-- **SSH 友好、可脚本化**：帮助体系只读可查；未知命令返回稳定退出码 2；`--json` 覆盖主要命令；bash 补全实时读取模块；中英双语环境（3486 键对等）；Prometheus 指标、只读 MCP 与集群健康汇总。
+- **SSH 友好、可脚本化**：帮助体系只读可查；模块内未知子命令返回稳定退出码 2（顶层未知命令为 1）；`--json` 覆盖主要命令；bash 补全实时读取模块；中英双语环境（3486 键对等）；Prometheus 指标、只读 MCP 与集群健康汇总。
 - **诚实验证与供应链**：同步 CI 静态门禁、真实服务器与真机验收、四档验证标注；发布附带 SHA-256 校验和与 CycloneDX SBOM，测试资产不随包发布。
 
 ---
@@ -205,7 +205,7 @@ fusionbox completion bash             # 输出 bash 补全脚本
 
 ## 受管应用市场
 
-`fusionbox market managed` 是一套数据驱动的 Compose 生命周期：digest 固定镜像、localhost 发布、内存/CPU/PID 限额、真实健康检查、磁盘预检，安装、更新、备份、卸载、重装全流程**逐项真机验证**。
+`fusionbox market managed` 是一套数据驱动的 Compose 生命周期：digest 固定镜像、localhost 发布、内存/CPU/PID 限额、真实健康检查、磁盘预检，提供安装、状态、更新、备份、卸载与重装等操作入口；已有覆盖单容器、多容器与声明式条目的真机验收，各条目的具体验证范围以模板说明与[诚实边界](#诚实边界)为准。
 
 当前目录共 **22 个条目**：10 个内置模板 + 12 个声明式条目（含声明式示例 ntfy-v1 与不可安装的安全夹具 docker-admin-example）。模板、镜像 digest、端口与健康检查以 `fusionbox market managed catalog --json` 的实际输出为准；声明式条目的来源与权限边界由目录 JSON 显式声明，不靠隐藏约定。
 
@@ -277,7 +277,7 @@ CI 只做静态检查（GitHub / CNB 同一口径）：脚本语法、Python 字
 
 > 当前版本 **v1.75.0**
 
-<!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
+<!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；完整历史段落归档到维护者变更记录（保持时间倒序）。 -->
 
 - **README 全面改版**：参考 Coolify、Nezha Monitoring、Komari、1Panel、Uptime Kuma 等开源项目的信息架构，新增「FusionBox 是什么」「核心能力」「演示」「质量与验证」「参与贡献」等分区，重排徽章、目录、快速开始、升级与卸载入口，让新读者在第一屏看懂定位、适用人群和下一步
 - **事实与口径校正**：受管应用清单补全为 22 个条目（10 个内置 + 12 个声明式，含声明式示例与不可安装安全夹具）；质量数据更新为 `run_checks` 257/257、comprehensive bash 3 + Python 57、manifest/restore 等专项与真实 rclone 端到端 59/59；i18n 3486 键；历史 v1.43.10 数据单独标注为历史基线
@@ -331,7 +331,7 @@ fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备�
 fusionbox panels cloud-backup push-path /etc/fusionbox r2:mybucket/fusionbox  # 任意文件/目录打包 tar.gz 上传
 fusionbox panels cloud-backup verify <REMOTE:FILE> [--sha256 <HEX>]  # 下载校验 SHA-256/tar.gz 完整性与成员安全
 fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm  # 安全恢复到新建或空目录（拒绝覆盖）
-fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm --dry-run  # 恢复演练：校验 manifest/目标/空间，不写入
+fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm --dry-run  # 恢复演练：校验 manifest/目标/空间，不创建目标、不留暂存
 fusionbox network ddns run --json  # Cloudflare DDNS 更新（set/show/install/status/off）
 fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel 一键安装（systemd）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新
@@ -623,8 +623,8 @@ fusionbox cluster kcmd           # 配置 k 命令快捷方式
 - **验证结论严格区分四档**：本地 mock / 隔离夹具 / 真机实测 / 未验证；当前数据与历史基线见[质量与验证](#质量与验证)，不把历史结果冒充当前结论
 - **已收口的凭据依赖项**：Cloudflare 联动（v1.41.0，最小权限 Token 真机验证）、ACME 签发两条路线（v1.39.0，本地 Pebble + Let's Encrypt staging 真实 HTTP-01）
 - **仍需真实条件才能验证**：Telegram 送达（需要 bot token）、真实 OCI 实例（Oracle 三件套）、真机关机分支、真实模型 API 对话；OCI G32 仅完成只读识别，lookbusy 负载、oci-helper（G33）与 root/IPv6（G34）尚未实现
-- **备份边界**：manifest v2 校验内容哈希与元数据一致性；如需防止远端归档被整体替换，请使用 `--sha256` 固定归档摘要；`restore --dry-run` 是预检，不验证目标实际可写、staging 创建或 rename/chown 等运行期条件
-- **受管应用逐项验证范围**以各模板说明为准；缺口与待办逐项对账见实施跟踪文档
+- **备份边界**：manifest v2 校验内容哈希与元数据一致性；如需防止远端归档被整体替换，请使用 `--sha256` 固定归档摘要；`restore --dry-run` 会下载到私有临时目录并在退出时清理，不创建目标或 staging；它是预检，不验证目标实际可写、rename/chown 等运行期条件
+- **受管应用逐项验证范围**以各模板说明为准；声明式示例与不可安装夹具不参与生命周期计数，也不把未覆盖项说成已验证
 - **匿名使用统计默认关闭**，首次交互安装可明确选择；只发送随机安装标识、版本、粗粒度系统/架构和固定事件
 - 统计 Worker 已部署并使用 Cloudflare D1 聚合；Pages 显示的是去重后的累计匿名装机数
 - **双语口径**：核心层与 9 个模块层均已走语言包（zh_CN / en 各 3486 键，逐键对等），英文模式零中文；全仓未抽取文案 0 条（由 `scripts/i18n_audit.py` 逐键强制）
@@ -738,7 +738,7 @@ FusionBox/
 └── tests/                                 # 本地与验证服务器测试资产（不入库、不进发布包）
 ```
 
-> 回归检查与行为测试（tests，含 9 个真机验收脚本）**不随仓库发布**：只存本地与验证服务器，完整回归在本地与真机执行；发布包通过 export-ignore 排除 tests。
+> 回归检查与行为测试（tests，含真机验收脚本）**不随仓库发布**：只存本地与验证服务器，完整回归在本地与真机执行；发布包通过 export-ignore 排除 tests。
 
 </details>
 

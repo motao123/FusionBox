@@ -6,7 +6,7 @@
 
 **One command to take over an entire Linux server**
 
-9 modules · 75-application market · 22 managed apps · 3486 bilingual keys · every step can be rolled back
+9 modules · 75-application market · 22 managed entries · 3486 bilingual keys · critical changes can be rolled back
 
 [![version](https://img.shields.io/badge/version-1.75.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
@@ -45,14 +45,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 
 ## What Is FusionBox
 
-**FusionBox is an SSH-friendly Linux server operations toolkit for Debian / Ubuntu / CentOS / RHEL / Fedora / Alpine.** It brings system administration, network diagnostics, web deployment and certificates, Docker and managed applications, proxy, WARP, workspaces and cluster control into one command and one rollback-first, verifiable operating model. Its goal is not to replace a web panel, but to be the workbench for running a server well from SSH.
+**FusionBox is an SSH-friendly Linux server operations toolkit for Debian / Ubuntu / CentOS / RHEL / Fedora / Alpine.** It brings system administration, network diagnostics, web deployment and certificates, Docker and managed applications, proxy, WARP, workspaces and cluster control into one command and one operating model that values backups, rollback and verifiability. Its goal is not to replace a web panel, but to be the workbench for running a server well from SSH.
 
-It is built for individual developers, site owners and operations teams who want to stay in the terminal without giving up safety boundaries. Instead of pasting one-off commands, FusionBox turns risky actions into rehearsable, rollback-capable, JSON-readable workflows and states which verification tier each claim reached.
+It is built for individual developers, site owners and operations teams who want to stay in the terminal without giving up safety boundaries. Instead of pasting one-off commands, FusionBox turns risky actions into preflightable, confirmable, JSON-readable workflows and states which steps can be rolled back, which destructive actions are irreversible, and which verification tier each claim reached.
 
 **Design trade-offs:**
 
-- **Every step can be rolled back.** Changes are staged, backed up and verified before activation; failures roll back automatically, so machines are not left half-changed.
-- **A typo never traps you in a menu.** Unknown subcommands print an actionable next step and exit with code 2; interactive menus appear only on a terminal, so scripts and CI never hang.
+- **Critical changes can be rolled back.** Changes are staged, backed up and verified before activation; failures roll back automatically, so machines are not left half-changed. Destructive actions such as full reinstall, cleanup or uninstall require explicit confirmation and state their irreversible scope.
+- **A typo gets an explicit next step.** Unknown module subcommands print an actionable next step and exit with code 2 instead of silently opening a menu; an unknown top-level command exits with code 1. Use an interactive terminal when opening a module menu without arguments.
 - **Managed applications are data-driven.** A declarative catalog plus built-in templates: digest-pinned images, localhost-only publishing, memory/CPU/PID limits, real health checks and disk preflight; the full install, update, backup, uninstall and reinstall lifecycle is testable.
 - **Only configuration that is actually read is declared.** Every key in `config.yaml` maps to a real read path, so a changed switch cannot silently do nothing.
 - **Verification claims are tiered.** Local mocks / isolated fixtures / real-machine tests / unverified are reported separately; no "should work" promises.
@@ -73,7 +73,7 @@ It is built for individual developers, site owners and operations teams who want
 - **Managed application lifecycle**: `market managed install/status/update/backup/uninstall` is data-driven with digest-pinned images, localhost-only publishing, resource limits, real health checks and disk preflight; multi-container apps support dependency order, image swaps and rollback.
 - **Automation and notifications**: Docker auto-update, scheduled health checks, certificate and disk reminders, proxy quota enforcement, and cloud-backup scheduling all feed Webhook / Telegram; `system tasks` summarizes scheduled task state and log tails, while `system notify send` lets scripts send notifications manually.
 - **Network, proxy and web**: Xray / v2ray / sing-box backends with VLESS / VMess / Trojan / Hysteria2 / TUIC / Shadowsocks; DDNS, Cloudflare Tunnel, benchmarks and unlock checks; LNMP / LAMP, SSL issuance and renewal, reverse proxy, L4 forwarding and site backups.
-- **SSH-friendly and scriptable**: help is read-only; unknown commands return a stable exit code 2; `--json` covers major commands; bash completion reads modules live; bilingual zh_CN/en (3486 keys in parity); Prometheus metrics, read-only MCP and cluster health summary.
+- **SSH-friendly and scriptable**: help is read-only; unknown module subcommands return a stable exit code 2 (unknown top-level commands return 1); `--json` covers major commands; bash completion reads modules live; bilingual zh_CN/en (3486 keys in parity); Prometheus metrics, read-only MCP and cluster health summary.
 - **Honest verification and supply chain**: synchronized CI static gates, real-server and real-machine acceptance, four verification tiers; releases ship with SHA-256 checksums and a CycloneDX SBOM, and test assets are not included in packages.
 
 ---
@@ -205,7 +205,7 @@ Help is read-only and works as non-root. Enable completion with `eval "$(fusionb
 
 ## Managed Application Market
 
-`fusionbox market managed` is a data-driven Compose lifecycle: digest-pinned images, localhost publishing, memory/CPU/PID limits, real health checks and disk preflight; the install, update, backup, uninstall and reinstall flows are **verified item by item on real hardware**.
+`fusionbox market managed` is a data-driven Compose lifecycle: digest-pinned images, localhost publishing, memory/CPU/PID limits, real health checks and disk preflight, with entry points for install, status, update, backup, uninstall and reinstall; real-machine acceptance covers single-container, multi-container and declarative entries, and the exact verification scope for each entry follows its template description and [Honest Boundaries](#honest-boundaries).
 
 The catalog currently holds **22 entries**: 10 built-in templates plus 12 declarative entries (including the declarative example ntfy-v1 and the non-installable security fixture docker-admin-example). Templates, image digests, ports and health checks follow the actual output of `fusionbox market managed catalog --json`; the source and privilege boundary of each declarative entry are explicit in the catalog JSON rather than hidden conventions.
 
@@ -277,7 +277,7 @@ CI performs static checks only (same policy on GitHub and CNB): script syntax, P
 
 > Current version **v1.75.0**
 
-<!-- Release slot: when the next version ships, replace this section with a 3-5 line summary; move the replaced full version paragraphs verbatim to the top of docs/CHANGELOG.md (reverse chronological order). -->
+<!-- Release slot: when the next version ships, replace this section with a 3-5 line summary; archive the replaced full version paragraphs in the maintainer changelog (reverse chronological order). -->
 
 - **README overhaul**: following the information architecture of well-regarded open-source projects such as Coolify, Nezha Monitoring, Komari, 1Panel and Uptime Kuma, added sections for "What Is FusionBox", "Key Features", "Demo", "Quality & Verification" and "Contributing", and refreshed badges, contents, quick start, upgrade and uninstall entry points so a new reader sees the positioning, audience and next step above the fold
 - **Fact and claim corrections**: the managed-app table now lists all 22 entries (10 built-in + 12 declarative, including a declarative example and a non-installable security fixture); quality data updated to `run_checks` 257/257, comprehensive bash 3 + Python 57, dedicated manifest/restore suites and real-rclone end-to-end 59/59; i18n 3486 keys; historical v1.43.10 data is labelled separately as a historical baseline
@@ -331,7 +331,7 @@ fusionbox panels cloud-backup schedule install <remote:dir>  # Daily off-site ba
 fusionbox panels cloud-backup push-path /etc/fusionbox r2:mybucket/fusionbox  # Archive any file/dir as tar.gz and upload
 fusionbox panels cloud-backup verify <REMOTE:FILE> [--sha256 <HEX>]  # Download and verify SHA-256, tar.gz integrity and member safety
 fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm  # Safely restore into a new or empty directory (no overwrite)
-fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm --dry-run  # Restore rehearsal: verify manifest, target and headroom without writing
+fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm --dry-run  # Restore rehearsal: verify manifest, target and headroom; create no target or staging
 fusionbox network ddns run --json  # Cloudflare DDNS updater (set/show/install/status/off)
 fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel one-click install (systemd)
 fusionbox market managed outdated [--json]  # Check managed apps for catalog updates
@@ -623,8 +623,8 @@ fusionbox cluster kcmd           # Configure the k command shortcuts
 - **Verification claims are strictly tiered**: local mocks / isolated fixtures / real-machine tests / unverified; see [Quality & Verification](#quality--verification) for current data and historical baselines, without passing history off as current
 - **Closed credential-dependent items**: Cloudflare integration (v1.41.0, least-privilege Token verified on real hosts) and both ACME issuance routes (v1.39.0, local Pebble + Let's Encrypt staging real HTTP-01)
 - **Still requiring real conditions**: Telegram delivery (needs a bot token), real OCI instances (Oracle trio), real shutdown branch, real model API conversations; OCI G32 only identifies read-only, while lookbusy load, oci-helper (G33) and root/IPv6 (G34) are not implemented yet
-- **Backup boundary**: manifest v2 verifies content hashes and metadata consistency; to prevent whole-archive replacement on the remote, pin the archive digest with `--sha256`; `restore --dry-run` is a preflight and cannot prove the target is writable or that staging creation, rename or chown will succeed
-- **Per-app verification scope** follows each template description; gaps and follow-ups are tracked in the implementation ledger
+- **Backup boundary**: manifest v2 verifies content hashes and metadata consistency; to prevent whole-archive replacement on the remote, pin the archive digest with `--sha256`; `restore --dry-run` downloads to a private temporary directory and cleans it up on exit, creating neither the target nor staging; it is a preflight and cannot prove the target is writable or that rename/chown will succeed
+- **Per-app verification scope** follows each template description; declarative examples and non-installable fixtures do not count toward lifecycle coverage, and unverified items are not presented as verified
 - **Anonymous usage statistics are off by default** and can be explicitly enabled during initial interactive installation; only a random installation ID, version, coarse system/architecture and fixed events are sent
 - The telemetry Worker is deployed with Cloudflare D1 aggregation; Pages shows deduplicated cumulative anonymous installations
 - **Bilingual parity**: core layer and all 9 module layers use language packs (zh_CN / en, 3486 keys each, key-for-key parity); English mode has no Chinese; zero untranslated strings across the repository (enforced key by key by `scripts/i18n_audit.py`)
@@ -738,7 +738,7 @@ FusionBox/
 └── tests/                                 # local/verification-server test assets (not published)
 ```
 
-> Regression checks and behavioral tests (tests, including 9 real-machine acceptance scripts) are **not published with the repo**: they live only locally and on the verification server, and full regression runs locally and on real hardware; release packages exclude tests via export-ignore.
+> Regression checks and behavioral tests (tests, including real-machine acceptance scripts) are **not published with the repo**: they live only locally and on the verification server, and full regression runs locally and on real hardware; release packages exclude tests via export-ignore.
 
 </details>
 
