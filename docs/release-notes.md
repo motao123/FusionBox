@@ -6,6 +6,30 @@
 > 每个版本一节，节标题必须是 `## vX.Y.Z`（升级提示按版本号截取当前版本那一节）；
 > 版本号与 `version.txt` 的一致性由 CI 的"Release version consistency"检查强制。
 
+## v1.73.0
+
+- **远端备份校验 `fusionbox panels cloud-backup verify <remote:file> [--sha256 HEX]`**：下载远端备份并核对大小与
+  SHA-256；对 tar.gz 归档校验 gzip/tar 完整性与逐文件数据，并检查成员安全（绝对路径、`..`、链式/循环符号
+  链接、硬链接、设备/FIFO/稀疏文件、重复成员）。可用 `--max-bytes` / `--max-members` 调整资源上限（默认
+  256 GiB / 500000；按归档声明的普通文件未压缩字节总和与成员数计，不含 tar 头与解压开销；对不可信远端建议
+  显式调低）；非归档文件必须提供 `--sha256`。`--json` 输出 `ok`、`restorable`、
+  `archive`（条目/文件/目录/符号链接/字节数/unsafe 明细）；校验和不符、归档损坏或不可安全恢复时退出码为 1。
+  未提供 `--sha256` 时仅能确认结构与成员安全，不能防止远端内容被替换；重要恢复请固定校验和。
+- **安全恢复 `fusionbox panels cloud-backup restore <remote:file> <target-dir> --confirm [--sha256 HEX] [--preserve-owner]`**：
+  将 `push-path` 归档恢复到新建或空目录（目标父目录必须已存在），拒绝覆盖已有文件或改动现有配置；root 运行时
+  目标父目录及所有上级须为 root 拥有且非组/其他可写（root 拥有的 sticky 目录允许），新建目标权限 0700、
+  已有空目录保留原权限，目标下保留归档顶层目录；在目标父目录内以 0700 暂存并逐成员独占写入，保留权限与
+  mtime（`--preserve-owner` 保留数值 uid/gid，setuid/setgid 不恢复），校验通过后原子激活，失败自动清理暂存；
+  拒绝不安全归档（含链式/循环符号链接、绝对路径、硬链接、设备/FIFO/稀疏文件与重复成员）；只解包文件，
+  不恢复 Compose 项目。
+- **`push-path` 与校验策略对齐**：硬链接按普通文件归档；socket/设备/FIFO、绝对/越界符号链接以及含反斜杠/
+  控制字符/非 UTF-8 名称会跳过并计入 `skipped`（分项 `skipped_special`/`skipped_links`/`skipped_names`）；
+  归档打包后先做同套自校验再上传，自校验失败不会上传。升级前生成的旧归档若包含这些成员，新 `verify` 会
+  标记为不可安全恢复、`restore` 会拒绝；请用新版 `push-path` 重新生成或人工处理。
+- **ChatGPT 解锁检测上游修复**：原 `missuo/OpenAI-Checker` 仓库及脚本地址已失效，改用持续维护的
+  `liandu2024/OpenAI-Checker` 固定版本 `v2.1.0` 脚本源，解锁检测继续可用。
+- 文档：README 双语速查与最近更新、`docs/guide.html` 云备份小节补充校验与安全恢复说明。
+
 ## v1.72.0
 
 - **统一通知联动**：新增共享通知分发器，读取既有 `/etc/fusionbox/notify.conf`（Webhook：飞书/钉钉/

@@ -2687,7 +2687,7 @@ MSG_NET_0150="多节点测速|网络测试|从多个国内节点并发测速，�
 MSG_NET_0151="网络质量体检|网络测试|对 IPv4/IPv6 做连通性、延迟、丢包与路由的综合诊断|https://Net.Check.Place|intensive"
 MSG_NET_0152="TcpQuality 网络质量|网络测试|向全国三网运营商节点做 TCP 质量探测，输出带宽与链路质量结果|https://raw.githubusercontent.com/ibsgss/TcpQuality/main/runTcpQuality.sh|normal"
 MSG_NET_0153="三网路由追踪|网络测试|分别经电信、联通、移动节点回程追踪，输出完整跳数路径|https://github.com/zhucaidan/mtr_trace/raw/main/mtr_trace.sh|normal"
-MSG_NET_0154="ChatGPT 解锁|解锁检测|检测当前 IP 能否正常访问 ChatGPT 及所属区域|https://cdn.jsdelivr.net/gh/missuo/OpenAI-Checker/openai.sh|normal"
+MSG_NET_0154="ChatGPT 解锁|解锁检测|检测当前 IP 能否正常访问 ChatGPT 及所属区域|https://cdn.jsdelivr.net/gh/liandu2024/OpenAI-Checker@v2.1.0/openai.sh|normal"
 MSG_NET_0155="流媒体可用性|解锁检测|批量探测 Netflix、YouTube、Disney+ 等平台的可用情况|https://github.com/yeahwu/check/raw/main/check.sh|normal"
 MSG_NET_0156="IP 质量体检|IP 质量|评估 IP 纯净度、风险评分、流媒体与 AI 服务解锁状态|https://IP.Check.Place|normal"
 MSG_NET_0157="IP 地址查询"
@@ -3482,10 +3482,10 @@ MSG_SYS_2242="  fusionbox system audit          安全基线只读审计 (--json
 MSG_SYS_2243="安全基线审计"
 
 # ---- v1.60.0 cloud-backup / docker update-check ----
-MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule>  rclone 云备份（状态/上传/取回/列目录/清理/目录归档/定时）"
+MSG_PANEL_0692="  fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|verify|restore|schedule>  rclone 云备份（状态/上传/取回/列目录/清理/目录归档/校验/恢复/定时）"
 MSG_PANEL_0693="  fusionbox panels docker update-check [容器...] [--json]  镜像 digest 对比远程仓库，检测可更新"
 MSG_PANEL_0694="云备份目标（rclone）"
-MSG_PANEL_0695="用法: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|schedule> [参数] [--json]"
+MSG_PANEL_0695="用法: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|verify|restore|schedule> [参数] [--json]"
 MSG_PANEL_0696="  status                          查看 rclone 是否可用与已配置的 remote（只列名称）"
 MSG_PANEL_0697="  push <本地文件> <remote:路径>    上传单个文件：临时名→校验大小→改名（失败自动清理临时对象）"
 MSG_PANEL_0698="  pull <remote:路径> <本地文件>    下载单个文件：临时文件→校验大小→原子替换（0600）"
@@ -3550,8 +3550,11 @@ MSG_PROXY_0230="代理二维码"
 MSG_PROXY_0231="--qr/--png 不能与 -o/--output 同时使用"
 
 # ---- v1.68.0 cloud-backup arbitrary paths ----
-MSG_PANEL_0712="  push-path <本地文件|目录> <remote:目录>  打包为 tar.gz 并上传（任意文件/目录备份）"
-MSG_PANEL_0713="说明: push-path 归档保留权限与符号链接，临时归档 0600 校验大小后改名；schedule --include 可重复指定绝对路径，远端保存到 <remote>/_includes/<标签>/ 并按 --keep 清理；敏感文件请确保远端私有/加密。"
+MSG_PANEL_0712="  push-path <本地文件|目录> <remote:目录>  打包为 tar.gz 并上传（任意文件/目录备份；硬链接按普通文件保存，不支持的条目跳过并计数）"
+MSG_PANEL_0713="说明: push-path 归档保留权限与安全相对符号链接；硬链接按普通文件保存，socket/设备/FIFO、绝对/越界符号链接、含反斜杠/控制字符/非 UTF-8 名称会跳过并计入 skipped；临时归档 0600，打包后先自校验再上传，失败不上传。schedule --include 可重复指定绝对路径，远端保存到 <remote>/_includes/<标签>/ 并按 --keep 清理；敏感文件请确保远端私有/加密。"
+MSG_PANEL_0714="  verify <remote:路径> [--sha256 HEX]  下载并校验远端备份：大小、SHA-256、tar.gz 完整性、成员安全与资源上限；非归档文件必须提供 --sha256；--max-bytes/--max-members 可调上限"
+MSG_PANEL_0715="  restore <remote:文件> <目标目录> --confirm [--sha256 HEX] [--preserve-owner]  将 push-path 归档安全恢复到新建或空目录；拒绝覆盖、不修改现有配置；仅解包文件，不恢复 Compose 项目；--max-bytes/--max-members 可调上限"
+MSG_PANEL_0716="说明: restore 在目标父目录内以 0700 暂存并原子激活；目标下保留归档顶层目录，新建目标权限 0700（已有空目录保留原权限）。保留权限与 mtime，默认不保留属主（--preserve-owner 保留数值 uid/gid），忽略 setuid/setgid；拒绝绝对路径、..、符号链接祖先/链式越界/循环链接、硬链接、设备/FIFO/稀疏文件与重复成员。root 运行时目标父目录及上级须为 root 拥有且非组/其他可写（root 拥有的 sticky 目录允许）。未提供 --sha256 时仅能确认结构与成员安全，不能防止远端内容被替换。"
 
 # ---- v1.72.0 scheduled task overview + notify send ----
 MSG_SYS_2246="  fusionbox system tasks          定时任务状态与日志概览 (--json / --lines N)"
