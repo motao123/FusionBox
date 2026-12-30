@@ -17,14 +17,14 @@
 
 - **9 大模块**：代理管理、系统运维、网络诊断、建站与证书、Docker 与受管应用市场、工作区、集群等，详见 [用户指南](https://motao123.github.io/FusionBox/guide.html)。
 - **受管应用市场**：声明式目录 + 内置模板，覆盖安装、状态、健康检查、事务化更新/回滚、备份恢复、卸载与域名/TLS 映射；目录持续按安全模型扩容。
-- **运维自动化**：云备份（rclone 任意文件/目录与定时 `--include`；`verify` 校验完整性与成员安全、`restore` 安全恢复到新目录）、Docker 镜像自动更新与失败回滚、安全基线只读审计、资源与证书到期提醒、Webhook 通知、定时健康巡检、Prometheus 指标与只读 MCP。
+- **运维自动化**：云备份（rclone 任意文件/目录与定时 `--include`；`push-path` 附带逐文件 SHA-256 清单、`verify` 校验完整性与成员安全、`restore` 安全恢复到新目录并支持 `--dry-run` 演练）、Docker 镜像自动更新与失败回滚、安全基线只读审计、资源与证书到期提醒、Webhook 通知、定时健康巡检、Prometheus 指标与只读 MCP。
 - **代理增强**：分享链接与订阅导出、本地订阅 HTTP 服务、分享/订阅二维码、多用户与流量配额、Cloudflare DDNS 与 Tunnel 一键安装。
 - **公开文档**：双语 README、[用户指南](https://motao123.github.io/FusionBox/guide.html)、[发布说明](docs/release-notes.md)与真实终端演示图。
 
 ## 近期优先（Next up）
 
 1. **受管应用目录继续扩充**：优先收录单容器、可降权运行、无需宿主机配置注入的应用；多容器应用会在不突破安全模型的前提下评估（依赖 Docker socket、privileged、宿主机 sysctl 或外部配置文件注入的应用会明确标注为不支持）。
-2. **备份与恢复体验**：任意路径云备份已支持手动/定时上传、`verify` 校验与 `restore` 安全恢复到新目录；继续补齐原地恢复、归档逐文件校验清单与跨机迁移演练体验。
+2. **备份与恢复体验**：任意路径云备份已支持手动/定时上传、逐文件完整性清单、`verify` 校验、`restore --dry-run` 演练与安全恢复到新目录；继续补齐原地恢复、保留策略与跨机迁移演练体验。
 3. **告警与通知联动**：把更多自动化任务的结果（更新回滚、备份失败、证书/磁盘趋势等）统一接入 Webhook / 通知渠道。
 4. **自动化任务的可观测性**：统一定时任务的状态、日志与最近结果查看方式，降低排障成本。
 5. **文档与演示**：补充真实终端演示图、场景化指南与常见问题；持续维护中英双语文档与公开的[诚实边界](README.md#诚实边界)。
@@ -48,8 +48,8 @@
 ## English summary
 
 FusionBox is an SSH-friendly Linux server management toolkit. This public roadmap lists near-term priorities (expanding
-the managed app catalog within the security model, backup/restore UX including verification and safe restore,
-notification integration, observability of scheduled tasks, documentation and demos), explicit non-goals (no full web
-panel, no Docker-socket/privileged managed apps, no automatic swap tuning, no bundled tests), and how to participate via
-GitHub Discussions, Issues, security advisories and pull requests. It is not a delivery commitment and carries no dates;
-priorities follow community feedback.
+the managed app catalog within the security model, backup/restore UX including per-file integrity manifests,
+verification, restore rehearsal and safe restore, notification integration, observability of scheduled tasks,
+documentation and demos), explicit non-goals (no full web panel, no Docker-socket/privileged managed apps, no automatic
+swap tuning, no bundled tests), and how to participate via GitHub Discussions, Issues, security advisories and pull
+requests. It is not a delivery commitment and carries no dates; priorities follow community feedback.

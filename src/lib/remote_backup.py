@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """rclone-backed off-site copy helpers for FusionBox backups (read/write single files)."""
 import argparse
-from collections import deque
-import gzip
 import hashlib
+import io
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -18,20 +16,30 @@ import sys
 import tarfile
 import tempfile
 import time
-import zlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from safe_archive import (
+    ArchiveInvalid,
+    ExtractFailure as _ExtractFailure,
+    DEFAULT_MAX_BYTES,
+    DEFAULT_MAX_MEMBERS,
+    MAX_MANIFEST_BYTES,
+    MANIFEST_MEMBER,
+    MANIFEST_VERSION,
+    build_manifest,
+    clean_error_text as _clean_error_text,
+    extract_tar_gzip as _extract_tar_gzip,
+    fsync_dir as _fsync_dir,
+    inspect_archive_members as _inspect_archive_members,
+    manifest_integrity,
+    safe_label as _safe_label,
+    sanitize_member_name as _sanitize_member_name,
+    symlink_problem as _symlink_problem,
+    verify_tar_gzip as _verify_tar_gzip,
+)
 
 REMOTE_RE = re.compile(r'^([A-Za-z0-9][A-Za-z0-9_.-]{0,63}):([^\x00-\x1f\x7f\s]{1,1024})$')
 SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
-DRIVE_PREFIX_RE = re.compile(r'^[A-Za-z]:')
-ARCHIVE_UNSAFE_LIMIT = 50
-DEFAULT_MAX_BYTES = 256 * 1024 * 1024 * 1024
-DEFAULT_MAX_MEMBERS = 500000
-MAX_MEMBER_PATH = 3072
-MAX_MEMBER_COMPONENT = 255
-MAX_LINK_TARGET = 4096
-MAX_PATH_DEPTH = 64
-MAX_SYMLINK_EXPANSIONS = 40
-MAX_SINGLE_READ = 64 * 1024 * 1024
 STAGING_PREFIX = '.fb-restore-'
 USAGE = ('Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|push-path|verify|restore|schedule> [args] [--json]\n'
          '  status                              Show rclone availability and configured remotes\n'
@@ -41,7 +49,7 @@ USAGE = ('Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|push
          '  prune <remote:dir> --keep N         Keep the newest N files, delete older ones\n'
          '  push-path <local-file|dir> <remote:dir>  Archive a file/directory as tar.gz and upload\n'
          '  verify <remote:file> [--sha256 HEX] Download and verify checksum, tar.gz integrity and member safety\n'
-         '  restore <remote:file> <target-dir> --confirm [--sha256 HEX] [--preserve-owner]  Safely extract a push-path archive into a new or empty directory\n'
+         '  restore <remote:file> <target-dir> --confirm [--sha256 HEX] [--preserve-owner] [--dry-run]  Safely extract a push-path archive into a new or empty directory\n'
          '  limits: --max-bytes N (default 256 GiB), --max-members N (default 500000) apply to verify/restore\n'
          '  schedule install <remote:dir> [--hour H] [--keep N] [--include PATH]...  Daily backup of registered Compose projects and extra paths\n'
          '  schedule status|run|uninstall       Show / run now / remove the scheduled backup job')
@@ -49,21 +57,11 @@ USAGE = ('Usage: fusionbox panels cloud-backup <status|push|pull|list|prune|push
 class RemoteBackupError(RuntimeError):
     pass
 
-
-class ArchiveInvalid(RuntimeError):
-    pass
-
-
-class _ExtractFailure(RuntimeError):
-    pass
-
-
 def rclone_bin():
     path = shutil.which('rclone')
     if not path:
         raise RemoteBackupError('rclone not installed; configure or install via: fusionbox panels rclone')
     return path
-
 
 def validate_remote(spec, directory=False):
     if not isinstance(spec, str) or not spec:
@@ -88,14 +86,12 @@ def validate_remote(spec, directory=False):
         return trimmed
     return spec
 
-
 def remote_in_dir(directory_spec, local_path):
     directory = validate_remote(directory_spec, directory=True)
     name = Path(local_path).name
     if not name or name in ('.', '..') or any(ch.isspace() or ord(ch) < 32 for ch in name):
         raise ValueError('local file name cannot be used as a remote file name')
     return validate_remote(directory + '/' + name)
-
 
 def _run(args, timeout=3600):
     try:
@@ -105,7 +101,6 @@ def _run(args, timeout=3600):
     except subprocess.TimeoutExpired:
         raise RemoteBackupError('rclone command timed out')
 
-
 def _json_output(proc, message):
     if proc.returncode != 0:
         raise RemoteBackupError(message)
@@ -113,7 +108,6 @@ def _json_output(proc, message):
         return json.loads(proc.stdout.decode('utf-8'))
     except (UnicodeDecodeError, ValueError):
         raise RemoteBackupError('rclone returned invalid JSON')
-
 
 def remote_stat(spec, timeout=60):
     data = _json_output(_run(['lsjson', '--stat', spec], timeout),
@@ -125,7 +119,6 @@ def remote_stat(spec, timeout=60):
     if not isinstance(data, dict):
         raise RemoteBackupError('unexpected rclone stat output')
     return data
-
 
 def status():
     installed = shutil.which('rclone') is not None
@@ -142,7 +135,6 @@ def status():
                        if line.strip()]
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'status', 'installed': installed,
             'version': version, 'remotes': remotes}
-
 
 def push_file(local, remote, timeout=3600):
     local_path = Path(local).absolute()
@@ -176,7 +168,6 @@ def push_file(local, remote, timeout=3600):
         raise
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'push', 'local': str(local_path),
             'remote': spec, 'size': size, 'verified': True}
-
 
 def pull_file(remote, local, timeout=3600, max_size=None):
     spec = validate_remote(remote)
@@ -228,7 +219,6 @@ def pull_file(remote, local, timeout=3600, max_size=None):
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'pull', 'local': str(dest),
             'remote': spec, 'size': expected, 'verified': True}
 
-
 def list_remote(remote, timeout=120):
     spec = validate_remote(remote)
     data = _json_output(_run(['lsjson', spec], timeout),
@@ -249,13 +239,11 @@ def list_remote(remote, timeout=120):
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'list', 'remote': spec,
             'entries': entries}
 
-
 def _join_remote(directory, name):
     base = directory.rstrip('/')
     if name in ('', '.', '..') or '/' in name:
         raise ValueError('invalid remote entry name')
     return validate_remote(base + '/' + name)
-
 
 def prune_remote(remote, keep, timeout=120):
     spec = validate_remote(remote)
@@ -285,9 +273,7 @@ def prune_remote(remote, keep, timeout=120):
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'prune', 'remote': spec,
             'keep': keep, 'kept': kept, 'deleted': deleted}
 
-
 LABEL_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{0,63}$')
-
 
 def path_label(path):
     name = Path(path).name
@@ -300,7 +286,6 @@ def path_label(path):
     if not LABEL_RE.fullmatch(label):
         raise ValueError('cannot derive a safe backup label from path: ' + str(path))
     return label
-
 
 def validate_backup_path(path):
     if not isinstance(path, str) or not path:
@@ -325,12 +310,13 @@ def validate_backup_path(path):
         raise ValueError('backup path must be a regular file or directory: ' + norm)
     return norm
 
-
 def _collect_backup_entries(source):
     entries = []
     skipped = {'special': 0, 'links': 0, 'names': 0}
     links = []
     link_targets = {}
+    if os.path.basename(source) == MANIFEST_MEMBER:
+        raise RemoteBackupError('source name conflicts with reserved archive manifest: ' + MANIFEST_MEMBER)
 
     def visit(path, arcname, root=False):
         try:
@@ -396,7 +382,6 @@ def _collect_backup_entries(source):
             rejected.add(id(entry))
     return [entry for entry in entries if id(entry) not in rejected], skipped
 
-
 def _verify_collected_sources(entries):
     for entry in entries:
         if entry['kind'] == 'file':
@@ -418,6 +403,22 @@ def _verify_collected_sources(entries):
             raise RemoteBackupError('backup source changed before archiving: %s (%s)' % (
                 entry['path'], _clean_error_text(error))) from None
 
+class _HashingReader:
+    def __init__(self, stream):
+        self._stream = stream
+        self.digest = hashlib.sha256()
+        self.count = 0
+
+    def read(self, size=-1):
+        data = self._stream.read(size)
+        if data:
+            self.digest.update(data)
+            self.count += len(data)
+        return data
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
 
 def _add_verified_file(archive, info, entry):
     descriptor = os.open(entry['path'], os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
@@ -431,15 +432,18 @@ def _add_verified_file(archive, info, entry):
             raise RemoteBackupError('backup source changed during archiving: ' + entry['path'])
         with os.fdopen(descriptor, 'rb') as stream:
             descriptor = -1
-            archive.addfile(info, stream)
+            reader = _HashingReader(stream)
+            archive.addfile(info, reader)
             after = os.fstat(stream.fileno())
             if (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns) != (
                     expected.st_dev, expected.st_ino, entry['size'], expected.st_mtime_ns):
                 raise RemoteBackupError('backup source changed while archiving: ' + entry['path'])
+            if reader.count != entry['size']:
+                raise RemoteBackupError('backup source changed while archiving: ' + entry['path'])
+            entry['sha256'] = reader.digest.hexdigest()
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-
 
 def _tarinfo_for_entry(entry):
     info = tarfile.TarInfo(entry['name'])
@@ -460,7 +464,6 @@ def _tarinfo_for_entry(entry):
         info.size = 0
     return info
 
-
 def push_path(local_path, remote_dir, timeout=3600):
     source = validate_backup_path(local_path)
     spec = validate_remote(remote_dir, directory=True)
@@ -480,8 +483,23 @@ def push_path(local_path, remote_dir, timeout=3600):
                         _add_verified_file(archive, info, entry)
                     else:
                         archive.addfile(info)
+                manifest = build_manifest(label, collected, skipped)
+                payload = json.dumps(manifest, ensure_ascii=False, sort_keys=True,
+                                     separators=(',', ':')).encode('utf-8')
+                if len(payload) > MAX_MANIFEST_BYTES:
+                    raise RemoteBackupError('backup manifest is too large')
+                manifest_info = tarfile.TarInfo(MANIFEST_MEMBER)
+                manifest_info.type = tarfile.REGTYPE
+                manifest_info.mode = 0o600
+                manifest_info.uid = 0
+                manifest_info.gid = 0
+                manifest_info.mtime = int(time.time())
+                manifest_info.size = len(payload)
+                archive.addfile(manifest_info, io.BytesIO(payload))
             checked = _verify_tar_gzip(archive_path)
-            if not checked.get('valid') or not checked.get('restorable'):
+            if (not checked.get('valid') or not checked.get('restorable')
+                    or not checked.get('manifest', {}).get('present')
+                    or not checked.get('manifest', {}).get('valid')):
                 detail = checked.get('error') or _unsafe_summary(checked)
                 raise RemoteBackupError('created archive is not restorable: ' + detail)
         except RemoteBackupError:
@@ -498,8 +516,7 @@ def push_path(local_path, remote_dir, timeout=3600):
             'directories': checked['directories'], 'symlinks': checked['symlinks'],
             'skipped': sum(skipped.values()), 'skipped_special': skipped['special'],
             'skipped_links': skipped['links'], 'skipped_names': skipped['names'],
-            'restorable': True, 'verified': True}
-
+            'manifest_version': MANIFEST_VERSION, 'restorable': True, 'verified': True}
 
 def validate_sha256(value):
     if not isinstance(value, str):
@@ -511,7 +528,6 @@ def validate_sha256(value):
         raise ValueError('--sha256 must be 64 hexadecimal characters')
     return cleaned
 
-
 def validate_limit(value, name, default):
     if value is None:
         return default
@@ -519,10 +535,8 @@ def validate_limit(value, name, default):
         raise ValueError('%s must be a positive integer' % name)
     return value
 
-
 def _is_root():
     return hasattr(os, 'geteuid') and os.geteuid() == 0
-
 
 def _root_controlled_path_chain(directory):
     if not _is_root():
@@ -547,7 +561,6 @@ def _root_controlled_path_chain(directory):
     except OSError:
         return False
 
-
 def _trusted_tempdir():
     base = tempfile.gettempdir()
     if _is_root():
@@ -558,124 +571,12 @@ def _trusted_tempdir():
         return real
     return base
 
-
-def _clean_error_text(error):
-    text = str(error).strip() or error.__class__.__name__
-    text = ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 and not 0x80 <= ord(ch) <= 0x9F
-                   and not 0xD800 <= ord(ch) <= 0xDFFF else '?' for ch in text)
-    return text[:240]
-
-
-def _safe_label(value):
-    text = str(value)
-    text = ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 and not 0x80 <= ord(ch) <= 0x9F
-                   and not 0xD800 <= ord(ch) <= 0xDFFF else '?'
-                   for ch in text)
-    return text[:240]
-
-
-def _has_bad_name_chars(text):
-    return any(ord(ch) < 32 or ord(ch) == 127 or 0x80 <= ord(ch) <= 0x9F
-               or 0xD800 <= ord(ch) <= 0xDFFF for ch in text)
-
-
-def _sanitize_member_name(raw, kind):
-    if not isinstance(raw, str) or not raw:
-        return None, 'invalid member name'
-    if _has_bad_name_chars(raw):
-        return None, 'invalid member name'
-    if '\\' in raw or DRIVE_PREFIX_RE.match(raw):
-        return None, 'unsupported path separator or drive prefix'
-    name = raw[:-1] if kind == 'directory' and raw.endswith('/') else raw
-    if not name or name.startswith('/'):
-        return None, 'unsafe member path'
-    parts = name.split('/')
-    if any(part in ('', '.', '..') for part in parts):
-        return None, 'unsafe member path'
-    if any(len(part.encode('utf-8')) > MAX_MEMBER_COMPONENT for part in parts):
-        return None, 'member path component is too long'
-    if len(name.encode('utf-8')) > MAX_MEMBER_PATH:
-        return None, 'member path is too long'
-    if len(parts) > MAX_PATH_DEPTH:
-        return None, 'member path is too deep'
-    return name, None
-
-
-def _link_text_ok(target):
-    if not isinstance(target, str) or not target:
-        return 'invalid symlink target'
-    if _has_bad_name_chars(target):
-        return 'invalid symlink target'
-    if len(target.encode('utf-8')) > MAX_LINK_TARGET:
-        return 'symlink target is too long'
-    if '\\' in target or DRIVE_PREFIX_RE.match(target):
-        return 'unsupported path separator or drive prefix in symlink target'
-    if target.startswith('/'):
-        return 'absolute symlink target'
-    return None
-
-
-def _resolve_symlink_target(name, target, link_targets):
-    base = name.rsplit('/', 1)[0] if '/' in name else ''
-    stack = [part for part in base.split('/') if part] if base else []
-    pending = deque(part for part in target.split('/') if part)
-    expansions = 0
-    steps = 0
-    while pending:
-        steps += 1
-        if steps > 10000:
-            return None, 'symlink target chain is too deep or cyclic'
-        part = pending.popleft()
-        if part == '.':
-            continue
-        if part == '..':
-            if not stack:
-                return None, 'symlink target escapes the restore root'
-            stack.pop()
-            continue
-        candidate = '/'.join(stack + [part])
-        if candidate in link_targets:
-            nested = link_targets[candidate]
-            problem = _link_text_ok(nested)
-            if problem:
-                return None, 'symlink target chain is unsafe: ' + problem
-            expansions += 1
-            if expansions > MAX_SYMLINK_EXPANSIONS:
-                return None, 'symlink target chain is too deep or cyclic'
-            pending = deque(part for part in nested.split('/') if part) + pending
-            continue
-        stack.append(part)
-    return '/'.join(stack), None
-
-
-def _symlink_problem(name, target, link_targets):
-    problem = _link_text_ok(target)
-    if problem:
-        return problem
-    _, reason = _resolve_symlink_target(name, target, link_targets)
-    return reason
-
-
-def _member_kind(member):
-    if getattr(member, 'issparse', lambda: False)():
-        return 'special'
-    member_type = getattr(member, 'type', None)
-    if member_type in (tarfile.REGTYPE, tarfile.AREGTYPE):
-        return 'file'
-    if member_type == tarfile.DIRTYPE:
-        return 'directory'
-    if member_type == tarfile.SYMTYPE:
-        return 'symlink'
-    return 'special'
-
-
 def _file_sha256(path):
     digest = hashlib.sha256()
     with open(path, 'rb') as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(chunk)
     return digest.hexdigest()
-
 
 def _looks_tar_gzip(remote_name, local_path):
     if remote_name.lower().endswith(('.tar.gz', '.tgz')):
@@ -686,365 +587,12 @@ def _looks_tar_gzip(remote_name, local_path):
     except OSError:
         return False
 
-
-def _empty_archive_info():
-    return {'format': 'tar.gz', 'valid': True, 'restorable': False,
-            'entries': 0, 'files': 0, 'directories': 0, 'symlinks': 0, 'special': 0,
-            'bytes': 0, 'unsafe': [], 'unsafe_total': 0}
-
-
-def _inspect_archive_members(members, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_MEMBERS):
-    counts = {'entries': 0, 'files': 0, 'directories': 0, 'symlinks': 0, 'special': 0, 'bytes': 0}
-    entries = []
-    kind_by_name = {}
-    link_targets = {}
-    unsafe = []
-    unsafe_total = 0
-    if len(members) > max_members:
-        raise ArchiveInvalid('archive exceeds maximum member count (%d)' % max_members)
-
-    def flag(name, reason):
-        nonlocal unsafe_total
-        unsafe_total += 1
-        if len(unsafe) < ARCHIVE_UNSAFE_LIMIT:
-            unsafe.append({'name': _safe_label(name), 'reason': reason})
-
-    for member in members:
-        counts['entries'] += 1
-        raw_name = member.name if isinstance(member.name, str) else ''
-        kind = _member_kind(member)
-        if kind == 'file':
-            counts['files'] += 1
-            size = getattr(member, 'size', None)
-            if not isinstance(size, int) or size < 0:
-                flag(raw_name or '<unnamed>', 'invalid file size')
-                size = 0
-            else:
-                if size > max_bytes:
-                    raise ArchiveInvalid('archive member exceeds maximum size (%d bytes): %s' % (
-                        max_bytes, _safe_label(raw_name)))
-                counts['bytes'] += size
-                if counts['bytes'] > max_bytes:
-                    raise ArchiveInvalid('archive exceeds maximum uncompressed size (%d bytes)' % max_bytes)
-        elif kind == 'directory':
-            counts['directories'] += 1
-        elif kind == 'symlink':
-            counts['symlinks'] += 1
-        else:
-            counts['special'] += 1
-            is_link = getattr(member, 'islnk', lambda: False)()
-            flag(raw_name or '<unnamed>', 'hard links are not supported' if is_link
-                 else 'special files are not supported')
-            continue
-
-        name, problem = _sanitize_member_name(raw_name, kind)
-        if problem:
-            flag(raw_name or '<unnamed>', problem)
-            continue
-
-        mode = getattr(member, 'mode', None)
-        uid = getattr(member, 'uid', None)
-        gid = getattr(member, 'gid', None)
-        mtime = getattr(member, 'mtime', None)
-        if not isinstance(mode, int) or not 0 <= mode <= 0o7777:
-            flag(name, 'invalid permission bits')
-        if not isinstance(uid, int) or not isinstance(gid, int) \
-                or not 0 <= uid <= 0xFFFFFFFF or not 0 <= gid <= 0xFFFFFFFF:
-            flag(name, 'invalid owner id')
-        if not isinstance(mtime, (int, float)) or not math.isfinite(mtime):
-            flag(name, 'invalid modification time')
-
-        if name in kind_by_name:
-            flag(name, 'duplicate archive member')
-            continue
-        kind_by_name[name] = kind
-        entry = {
-            'name': name,
-            'kind': kind,
-            'mode': mode & 0o1777 if isinstance(mode, int) else 0,
-            'uid': uid if isinstance(uid, int) else 0,
-            'gid': gid if isinstance(gid, int) else 0,
-            'mtime': mtime if isinstance(mtime, (int, float)) and math.isfinite(mtime) else None,
-            'size': member.size if kind == 'file' and isinstance(member.size, int)
-                    and member.size >= 0 else 0,
-            'linkname': '',
-            'member': member,
-        }
-        if kind == 'symlink':
-            target = getattr(member, 'linkname', '')
-            entry['linkname'] = target if isinstance(target, str) else ''
-            if isinstance(target, str):
-                link_targets[name] = target
-        entries.append(entry)
-
-    for entry in entries:
-        parts = entry['name'].split('/')
-        for index in range(1, len(parts)):
-            parent = '/'.join(parts[:index])
-            parent_kind = kind_by_name.get(parent)
-            if parent_kind is not None and parent_kind != 'directory':
-                flag(entry['name'], 'path traverses a non-directory member: ' + parent)
-                break
-    for entry in entries:
-        if entry['kind'] != 'symlink':
-            continue
-        problem = _symlink_problem(entry['name'], entry['linkname'], link_targets)
-        if problem:
-            flag(entry['name'], problem)
-            entry['linkname'] = ''
-    return {'entries': entries, 'counts': counts, 'unsafe': unsafe, 'unsafe_total': unsafe_total}
-
-
-def _apply_inspection(info, inspected):
-    info.update(inspected['counts'])
-    info['unsafe'] = inspected['unsafe']
-    info['unsafe_total'] = inspected['unsafe_total']
-    info['restorable'] = info['unsafe_total'] == 0
-
-
-class _BoundedGzip:
-    def __init__(self, gz, limit):
-        self._gz = gz
-        self._limit = limit
-
-    def _check(self):
-        position = self._gz.tell()
-        if position > self._limit:
-            raise ArchiveInvalid('archive expands beyond the safety limit (%d bytes)' % self._limit)
-
-    def read(self, size=-1):
-        if size is None or size < 0:
-            chunks = []
-            total = 0
-            while True:
-                chunk = self._gz.read(1024 * 1024)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > MAX_SINGLE_READ:
-                    raise ArchiveInvalid('archive read request exceeds the per-call safety limit')
-                chunks.append(chunk)
-                self._check()
-            return b''.join(chunks)
-        if size > MAX_SINGLE_READ:
-            raise ArchiveInvalid('archive read request exceeds the per-call safety limit')
-        data = self._gz.read(size)
-        self._check()
-        return data
-
-    def readinto(self, buffer):
-        count = self._gz.readinto(buffer)
-        self._check()
-        return count
-
-    def seek(self, offset, whence=0):
-        if whence == os.SEEK_SET and offset > self._limit:
-            raise ArchiveInvalid('archive expands beyond the safety limit (%d bytes)' % self._limit)
-        if whence == os.SEEK_CUR and self._gz.tell() + offset > self._limit:
-            raise ArchiveInvalid('archive expands beyond the safety limit (%d bytes)' % self._limit)
-        result = self._gz.seek(offset, whence)
-        self._check()
-        return result
-
-    def tell(self):
-        return self._gz.tell()
-
-    def __getattr__(self, name):
-        return getattr(self._gz, name)
-
-
-def _read_tar_gzip(path, callback, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_MEMBERS):
-    read_limit = max_bytes + max(32 * 1024 * 1024, max_members * 4096 + 1024 * 1024)
-    try:
-        with gzip.open(path, 'rb') as gz:
-            bounded = _BoundedGzip(gz, read_limit)
-            with tarfile.open(fileobj=bounded, mode='r:') as archive:
-                members = []
-                total = 0
-                for member in archive:
-                    if len(members) >= max_members:
-                        raise ArchiveInvalid('archive exceeds maximum member count (%d)' % max_members)
-                    if _member_kind(member) == 'file':
-                        size = getattr(member, 'size', 0)
-                        if isinstance(size, int) and size > 0:
-                            total += size
-                            if total > max_bytes:
-                                raise ArchiveInvalid('archive exceeds maximum uncompressed size (%d bytes)' % max_bytes)
-                    members.append(member)
-                result = callback(archive, members)
-            while bounded.read(1024 * 1024):
-                pass
-            return result
-    except (ArchiveInvalid, _ExtractFailure):
-        raise
-    except (tarfile.TarError, EOFError, OSError, ValueError, OverflowError, zlib.error) as error:
-        raise ArchiveInvalid(_clean_error_text(error)) from None
-
-
-def _consume_member(stream, expected, name):
-    remaining = expected
-    while remaining > 0:
-        chunk = stream.read(min(1024 * 1024, remaining))
-        if not chunk:
-            raise ArchiveInvalid('truncated archive member: ' + name)
-        remaining -= len(chunk)
-
-
-def _verify_tar_gzip(path, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_MEMBERS):
-    info = _empty_archive_info()
-
-    def callback(archive, members):
-        inspected = _inspect_archive_members(members, max_bytes=max_bytes, max_members=max_members)
-        _apply_inspection(info, inspected)
-        if info['unsafe_total'] == 0:
-            for entry in inspected['entries']:
-                if entry['kind'] != 'file':
-                    continue
-                stream = archive.extractfile(entry['member'])
-                if stream is None:
-                    raise ArchiveInvalid('cannot read archive member: ' + entry['name'])
-                try:
-                    _consume_member(stream, entry['size'], entry['name'])
-                finally:
-                    stream.close()
-        return info
-
-    try:
-        _read_tar_gzip(path, callback, max_bytes=max_bytes, max_members=max_members)
-    except ArchiveInvalid as error:
-        info = _empty_archive_info()
-        info['valid'] = False
-        info['error'] = _clean_error_text(error)
-    return info
-
-
-def _archive_path(root, name):
-    parts = name.split('/')
-    if not parts or '\\' in name or any(part in ('', '.', '..') or _has_bad_name_chars(part) for part in parts):
-        raise _ExtractFailure('unsafe archive member path: ' + name)
-    candidate = Path(root).joinpath(*parts)
-    if candidate == Path(root) or Path(root) not in candidate.parents:
-        raise _ExtractFailure('unsafe archive member path: ' + name)
-    return candidate
-
-
-def _apply_metadata(path, entry, preserve_owner, symlink):
-    try:
-        if preserve_owner:
-            if symlink:
-                os.chown(path, entry['uid'], entry['gid'], follow_symlinks=False)
-            else:
-                os.chown(path, entry['uid'], entry['gid'])
-        if not symlink:
-            os.chmod(path, entry['mode'])
-        if entry['mtime'] is not None:
-            if symlink:
-                try:
-                    os.utime(path, (entry['mtime'], entry['mtime']), follow_symlinks=False)
-                except (OSError, NotImplementedError, OverflowError):
-                    pass
-            else:
-                os.utime(path, (entry['mtime'], entry['mtime']))
-    except (OSError, OverflowError, ValueError) as error:
-        raise _ExtractFailure('failed to apply metadata for %s: %s' % (
-            entry['name'], _clean_error_text(error))) from None
-
-
-def _copy_member(stream, output, expected, name):
-    remaining = expected
-    while remaining > 0:
-        chunk = stream.read(min(1024 * 1024, remaining))
-        if not chunk:
-            raise ArchiveInvalid('truncated archive member: ' + name)
-        output.write(chunk)
-        remaining -= len(chunk)
-    output.flush()
-    try:
-        os.fsync(output.fileno())
-    except OSError:
-        pass
-
-
-def _fsync_dir(path):
-    try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
-    except OSError:
-        return
-    try:
-        os.fsync(descriptor)
-    except OSError:
-        pass
-    finally:
-        os.close(descriptor)
-
-
-def _extract_members(archive, entries, staging, preserve_owner):
-    directories = [entry for entry in entries if entry['kind'] == 'directory']
-    files = [entry for entry in entries if entry['kind'] == 'file']
-    symlinks = [entry for entry in entries if entry['kind'] == 'symlink']
-    current = '<archive>'
-    previous_umask = os.umask(0o077)
-    try:
-        for entry in directories:
-            current = entry['name']
-            _archive_path(staging, entry['name']).mkdir(mode=0o700, parents=True, exist_ok=True)
-        for entry in files:
-            current = entry['name']
-            path = _archive_path(staging, entry['name'])
-            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            stream = archive.extractfile(entry['member'])
-            if stream is None:
-                raise ArchiveInvalid('cannot read archive member: ' + entry['name'])
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
-            descriptor = os.open(path, flags, 0o600)
-            try:
-                with os.fdopen(descriptor, 'wb') as output:
-                    _copy_member(stream, output, entry['size'], entry['name'])
-            finally:
-                stream.close()
-            _apply_metadata(path, entry, preserve_owner, False)
-        for entry in symlinks:
-            current = entry['name']
-            path = _archive_path(staging, entry['name'])
-            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            os.symlink(entry['linkname'], path)
-            _apply_metadata(path, entry, preserve_owner, True)
-        for entry in sorted(directories, key=lambda item: item['name'].count('/'), reverse=True):
-            current = entry['name']
-            _apply_metadata(_archive_path(staging, entry['name']), entry, preserve_owner, False)
-        _fsync_dir(staging)
-    except (ArchiveInvalid, _ExtractFailure):
-        raise
-    except (OSError, OverflowError, ValueError) as error:
-        raise _ExtractFailure('failed to restore %s: %s' % (current, _clean_error_text(error))) from None
-    finally:
-        os.umask(previous_umask)
-
-
-def _extract_tar_gzip(path, staging, preserve_owner, max_bytes=DEFAULT_MAX_BYTES,
-                      max_members=DEFAULT_MAX_MEMBERS, before_extract=None):
-    info = _empty_archive_info()
-
-    def callback(archive, members):
-        inspected = _inspect_archive_members(members, max_bytes=max_bytes, max_members=max_members)
-        _apply_inspection(info, inspected)
-        if info['unsafe_total'] == 0:
-            if before_extract is not None:
-                before_extract(info)
-            _extract_members(archive, inspected['entries'], staging, preserve_owner)
-        return info
-
-    _read_tar_gzip(path, callback, max_bytes=max_bytes, max_members=max_members)
-    return info
-
-
 def _unsafe_summary(info):
     unsafe = info.get('unsafe') or []
     parts = ['%s (%s)' % (item['name'], item['reason']) for item in unsafe[:3]]
     return '%d unsafe member(s): %s%s' % (
         info.get('unsafe_total', len(unsafe)), '; '.join(parts),
         ' ...' if info.get('unsafe_total', len(unsafe)) > len(parts) else '')
-
 
 def _cleanup_staging(path):
     if not path or not os.path.lexists(path):
@@ -1073,7 +621,6 @@ def _cleanup_staging(path):
         return True
     except OSError:
         return not os.path.lexists(path)
-
 
 def _open_staging(path, expected=None):
     if os.name == 'nt':
@@ -1110,7 +657,6 @@ def _open_staging(path, expected=None):
         os.close(descriptor)
         raise
 
-
 def _existing_target_mode(final_target):
     try:
         info = os.lstat(final_target)
@@ -1133,7 +679,6 @@ def _existing_target_mode(final_target):
         raise RemoteBackupError('cannot inspect restore target: ' + _clean_error_text(error)) from None
     return stat.S_IMODE(info.st_mode)
 
-
 def _check_remote_download_size(spec, max_bytes):
     info = remote_stat(spec)
     if info.get('IsDir'):
@@ -1147,6 +692,36 @@ def _check_remote_download_size(spec, max_bytes):
     if size > max_bytes + 1024 * 1024:
         raise RemoteBackupError('remote backup exceeds download safety limit (%d bytes)' % max_bytes)
     return size
+
+def _ensure_restore_space(parent, info):
+    required = info['bytes'] + max(16 * 1024 * 1024, info['bytes'] // 20) + info['entries'] * 512
+    try:
+        free = shutil.disk_usage(parent).free
+    except OSError as error:
+        raise RemoteBackupError('cannot determine free space for restore target: ' + _clean_error_text(error)) from None
+    if required > free:
+        raise RemoteBackupError('not enough free space for restore: need %d bytes, available %d' % (
+            required, free))
+    if hasattr(os, 'statvfs'):
+        try:
+            stats = os.statvfs(parent)
+        except OSError:
+            stats = None
+        if stats is not None and stats.f_files > 0 and info['entries'] > stats.f_ffree:
+            raise RemoteBackupError('not enough free inodes for restore: need %d, available %d' % (
+                info['entries'], stats.f_ffree))
+    return free
+
+
+def _ensure_parent_unchanged(parent, parent_stat):
+    try:
+        parent_now = os.stat(parent)
+    except OSError as error:
+        raise RemoteBackupError('cannot inspect restore target parent: ' + _clean_error_text(error)) from None
+    if (parent_now.st_dev, parent_now.st_ino) != (parent_stat.st_dev, parent_stat.st_ino):
+        raise RemoteBackupError('restore target parent directory changed during restore: ' + parent)
+    if _is_root() and not _root_controlled_path_chain(parent):
+        raise RemoteBackupError('restore target parent directory is no longer safe: ' + parent)
 
 
 def _prepare_restore_target(target):
@@ -1192,7 +767,6 @@ def _prepare_restore_target(target):
     existing_mode = _existing_target_mode(final_target)
     return final_target, (0o700 if existing_mode is None else existing_mode), parent_stat
 
-
 def verify_remote(remote, expected_sha256=None, timeout=3600,
                   max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_MEMBERS):
     spec = validate_remote(remote)
@@ -1210,24 +784,25 @@ def verify_remote(remote, expected_sha256=None, timeout=3600,
         if not is_archive and size > max_bytes:
             return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'verify', 'remote': spec,
                     'size': size, 'sha256': digest, 'expected_sha256': expected, 'sha256_match': match,
-                    'archive': None, 'restorable': False, 'ok': False,
+                    'archive': None, 'restorable': False, 'integrity_verified': False, 'ok': False,
                     'error': 'backup exceeds maximum size (%d bytes)' % max_bytes}
         archive = _verify_tar_gzip(local, max_bytes=max_bytes, max_members=max_members) if is_archive else None
         restorable = bool(archive and archive.get('valid') and archive.get('restorable'))
+        integrity_verified = bool(archive and manifest_integrity(archive))
         if archive is None:
             ok = match is True
         else:
             ok = (match is not False) and restorable
         result = {'schema_version': 1, 'tool': 'fusionbox', 'action': 'verify', 'remote': spec,
                   'size': size, 'sha256': digest, 'expected_sha256': expected, 'sha256_match': match,
-                  'archive': archive, 'restorable': restorable, 'ok': ok}
+                  'archive': archive, 'restorable': restorable, 'integrity_verified': integrity_verified, 'ok': ok}
         if archive is None and expected is None:
             result['error'] = 'non-archive file requires --sha256 to verify'
         return result
 
-
 def restore_remote(remote, target, confirm=False, expected_sha256=None, preserve_owner=False,
-                   timeout=3600, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_MEMBERS):
+                   timeout=3600, max_bytes=DEFAULT_MAX_BYTES, max_members=DEFAULT_MAX_MEMBERS,
+                   dry_run=False):
     if confirm is not True:
         raise ValueError('restore requires --confirm')
     spec = validate_remote(remote)
@@ -1249,6 +824,25 @@ def restore_remote(remote, target, confirm=False, expected_sha256=None, preserve
                 expected, digest))
         if not _looks_tar_gzip(spec, local):
             raise RemoteBackupError('restore requires a tar.gz archive created by push-path')
+        if dry_run:
+            info = _verify_tar_gzip(local, max_bytes=max_bytes, max_members=max_members)
+            if not info.get('valid') or not info.get('restorable'):
+                detail = info.get('error') or _unsafe_summary(info)
+                raise RemoteBackupError('cannot restore archive: ' + detail)
+            _ensure_parent_unchanged(parent, parent_stat)
+            mode = _existing_target_mode(final_target)
+            if mode is None:
+                mode = initial_mode
+            free = _ensure_restore_space(parent, info)
+            manifest = info.get('manifest') or {}
+            return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'restore', 'dry_run': True,
+                    'would_restore': True, 'remote': spec, 'target': final_target, 'size': size,
+                    'sha256': digest, 'entries': info['entries'], 'files': info['files'],
+                    'directories': info['directories'], 'symlinks': info['symlinks'],
+                    'bytes': info['bytes'],
+                    'manifest_version': manifest.get('version') if manifest.get('present') else None,
+                    'integrity_verified': manifest_integrity(info), 'owner_preserved': False,
+                    'free_bytes': free, 'verified': True}
         try:
             staging = tempfile.mkdtemp(prefix=STAGING_PREFIX, dir=parent)
         except OSError as error:
@@ -1258,36 +852,14 @@ def restore_remote(remote, target, confirm=False, expected_sha256=None, preserve
         activated = False
 
         def ensure_unchanged():
-            try:
-                parent_now = os.stat(parent)
-            except OSError as error:
-                raise RemoteBackupError('cannot inspect restore target parent: ' + _clean_error_text(error)) from None
-            if (parent_now.st_dev, parent_now.st_ino) != (parent_stat.st_dev, parent_stat.st_ino):
-                raise RemoteBackupError('restore target parent directory changed during restore: ' + parent)
-            if _is_root() and not _root_controlled_path_chain(parent):
-                raise RemoteBackupError('restore target parent directory is no longer safe: ' + parent)
+            _ensure_parent_unchanged(parent, parent_stat)
             descriptor, _ = _open_staging(staging, staging_info)
             if descriptor is not None:
                 os.close(descriptor)
 
         def before_extract(info):
             ensure_unchanged()
-            required = info['bytes'] + max(16 * 1024 * 1024, info['bytes'] // 20) + info['entries'] * 512
-            try:
-                free = shutil.disk_usage(parent).free
-            except OSError as error:
-                raise RemoteBackupError('cannot determine free space for restore target: ' + _clean_error_text(error)) from None
-            if required > free:
-                raise RemoteBackupError('not enough free space for restore: need %d bytes, available %d' % (
-                    required, free))
-            if hasattr(os, 'statvfs'):
-                try:
-                    stats = os.statvfs(parent)
-                except OSError:
-                    stats = None
-                if stats is not None and stats.f_files > 0 and info['entries'] > stats.f_ffree:
-                    raise RemoteBackupError('not enough free inodes for restore: need %d, available %d' % (
-                        info['entries'], stats.f_ffree))
+            _ensure_restore_space(parent, info)
 
         try:
             try:
@@ -1333,11 +905,16 @@ def restore_remote(remote, target, confirm=False, expected_sha256=None, preserve
                 raise RemoteBackupError('failed to activate restored directory: ' + _clean_error_text(error)) from None
             activated = True
             _fsync_dir(parent)
-            return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'restore', 'remote': spec,
+            manifest = info.get('manifest') or {}
+            return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'restore',
+                    'dry_run': False, 'would_restore': True, 'remote': spec,
                     'target': final_target, 'size': size, 'sha256': digest,
                     'entries': info['entries'], 'files': info['files'],
                     'directories': info['directories'], 'symlinks': info['symlinks'],
-                    'bytes': info['bytes'], 'owner_preserved': bool(preserve_owner), 'verified': True}
+                    'bytes': info['bytes'],
+                    'manifest_version': manifest.get('version') if manifest.get('present') else None,
+                    'integrity_verified': manifest_integrity(info),
+                    'owner_preserved': bool(preserve_owner), 'verified': True}
         except Exception as error:
             if not activated and not _cleanup_staging(staging):
                 message = str(error) + '; staging directory retained: ' + staging
@@ -1353,7 +930,6 @@ def restore_remote(remote, target, confirm=False, expected_sha256=None, preserve
                     pass
             if not activated:
                 _cleanup_staging(staging)
-
 
 def _normalize_includes(includes):
     entries = []
@@ -1372,10 +948,8 @@ def _normalize_includes(includes):
         entries.append({'path': source, 'label': label})
     return entries
 
-
 def _schedule_root():
     return Path(os.environ.get('FUSION_CLOUD_BACKUP_ROOT', '/'))
-
 
 def _schedule_paths():
     root = _schedule_root()
@@ -1389,7 +963,6 @@ def _schedule_paths():
         'lock': root / 'var/lib/fusionbox/cloud-backup.lock',
         'registry': root / 'var/lib/fusionbox/compose-projects',
     }
-
 
 def _atomic_write(path, content, mode):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1405,7 +978,6 @@ def _atomic_write(path, content, mode):
         except OSError:
             pass
         raise
-
 
 def _schedule_script(remote, keep, paths, includes=None):
     header = '\n'.join([
@@ -1490,7 +1062,6 @@ exit "$rc"
         include_block = '\n'.join(lines) + '\n'
     return header + body.replace('__INCLUDE_BLOCK__', include_block)
 
-
 def schedule_install(remote, hour, keep, includes=None):
     spec = validate_remote(remote, directory=True)
     if type(hour) is not int or not 0 <= hour <= 23:
@@ -1516,7 +1087,6 @@ def schedule_install(remote, hour, keep, includes=None):
               'script': str(paths['script']), 'cron': str(paths['cron'])}
     return result
 
-
 def schedule_status():
     paths = _schedule_paths()
     installed = False
@@ -1536,7 +1106,6 @@ def schedule_status():
             'includes': state.get('includes', []) if installed else [],
             'script': str(paths['script']), 'cron': str(paths['cron'])}
 
-
 def schedule_uninstall():
     paths = _schedule_paths()
     removed = []
@@ -1551,7 +1120,6 @@ def schedule_uninstall():
     return {'schema_version': 1, 'tool': 'fusionbox', 'action': 'schedule', 'subaction': 'uninstall',
             'installed': False, 'removed': removed}
 
-
 def schedule_run():
     paths = _schedule_paths()
     if not paths['script'].is_file():
@@ -1562,7 +1130,6 @@ def schedule_run():
     if proc.stderr:
         sys.stderr.write(proc.stderr)
     return proc.returncode
-
 
 def _print_verify_text(result):
     print('Remote: %s (%d bytes, sha256 %s)' % (result['remote'], result['size'], result['sha256']))
@@ -1588,22 +1155,31 @@ def _print_verify_text(result):
             print('Unsafe members: ' + _unsafe_summary(archive))
         else:
             print('Restorable: yes')
+        manifest = archive.get('manifest') or {}
+        if manifest.get('present'):
+            print('Manifest: v%s (%d entries; per-file SHA-256 verified)' % (
+                manifest.get('version'), manifest.get('entries', 0)))
+        else:
+            print('Manifest: none (legacy archive; per-file hashes unavailable)')
     print('Verification OK.' if result['ok'] else 'Verification FAILED.')
 
-
 def _print_restore_text(result):
+    if result.get('dry_run'):
+        print('Dry run: would restore %s -> %s (%d entries, %d files, %d directories, %d symlinks, %d bytes; '
+              'sha256 %s; no files changed)' % (
+                  result['remote'], result['target'], result['entries'], result['files'],
+                  result['directories'], result['symlinks'], result['bytes'], result['sha256']))
+        return
     print('Restored: %s -> %s (%d entries, %d files, %d directories, %d symlinks, %d bytes; sha256 %s; '
           'owner preserved: %s)' % (
               result['remote'], result['target'], result['entries'], result['files'],
               result['directories'], result['symlinks'], result['bytes'], result['sha256'],
               'yes' if result['owner_preserved'] else 'no'))
 
-
 def _print_usage_error(message):
     print('Error: ' + message, file=sys.stderr)
     print(USAGE, file=sys.stderr)
     return 2
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='fusionbox panels cloud-backup', add_help=True)
@@ -1619,6 +1195,8 @@ def main(argv=None):
     parser.add_argument('--confirm', action='store_true', help='Confirm restore into the target directory')
     parser.add_argument('--preserve-owner', action='store_true',
                         help='Preserve numeric uid/gid during restore (requires root)')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='Validate archive and target without writing anything (restore only)')
     parser.add_argument('--max-bytes', type=int,
                         help='Maximum uncompressed backup bytes for verify/restore (default %d)' % DEFAULT_MAX_BYTES)
     parser.add_argument('--max-members', type=int,
@@ -1646,6 +1224,8 @@ def main(argv=None):
             return _usage_error('--confirm is only valid with restore')
         if parsed.preserve_owner and parsed.action != 'restore':
             return _usage_error('--preserve-owner is only valid with restore')
+        if parsed.dry_run and parsed.action != 'restore':
+            return _usage_error('--dry-run is only valid with restore')
         if parsed.sha256 is not None and parsed.action not in ('verify', 'restore'):
             return _usage_error('--sha256 is only valid with verify or restore')
         if parsed.max_bytes is not None and action not in ('verify', 'restore'):
@@ -1741,7 +1321,8 @@ def main(argv=None):
                 validate_sha256(parsed.sha256)
             result = restore_remote(parsed.args[0], parsed.args[1], confirm=parsed.confirm,
                                     expected_sha256=parsed.sha256, preserve_owner=parsed.preserve_owner,
-                                    max_bytes=parsed.max_bytes, max_members=parsed.max_members)
+                                    max_bytes=parsed.max_bytes, max_members=parsed.max_members,
+                                    dry_run=parsed.dry_run)
             if parsed.json:
                 print(json.dumps(result, ensure_ascii=False, sort_keys=True))
             else:
@@ -1807,7 +1388,6 @@ def main(argv=None):
             return 1
         print('Error: ' + _clean_error_text(error), file=sys.stderr)
         return 1
-
 
 if __name__ == '__main__':
     sys.exit(main())

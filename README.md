@@ -6,7 +6,7 @@
 
 9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.73.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.74.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
@@ -55,7 +55,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
 # 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.73.0
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.74.0
 
 # 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
 fusionbox
@@ -202,16 +202,15 @@ CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径�
 
 ## 最近更新
 
-> 当前版本 **v1.73.0**
+> 当前版本 **v1.74.0**
 
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **远端备份校验 `cloud-backup verify`**：下载远端备份到 0600 临时文件，核对大小与 SHA-256（`--sha256` 可选），校验 gzip/tar 完整性与成员安全（绝对路径、`..`、链式/循环符号链接、硬链接、设备/FIFO、稀疏文件、重复成员）；`--max-bytes`/`--max-members` 按归档声明的普通文件未压缩字节总和与成员数限制资源占用（默认 256 GiB / 500000，对不可信远端建议显式调低）；非归档文件必须提供 `--sha256`，指定校验和时须一致，否则返回非零
-- **安全恢复 `cloud-backup restore`**：把 `push-path` 归档恢复到新建或空目录（`--confirm` 必填，目标父目录须存在；拒绝覆盖、不改动现有文件/配置；root 运行时父目录及上级须为 root 拥有且非组/其他可写，root 的 sticky 目录允许）；目标下保留归档顶层目录，新建目标权限 0700；在目标父目录内 0700 暂存、逐成员独占写入、保留权限与 mtime（`--preserve-owner` 保留数值属主，忽略 setuid/setgid），校验通过后原子激活，失败清理；不用于恢复 Compose 项目
-- **`push-path` 与校验策略对齐**：硬链接按普通文件归档；socket/设备/FIFO、绝对/越界符号链接、含反斜杠/控制字符/非 UTF-8 名称会跳过并计入 `skipped`（`skipped_special`/`skipped_links`/`skipped_names`）；打包后先做同套自校验再上传，失败不上传；升级前生成的旧归档若含这些成员，新校验会标记不可安全恢复，需要重新生成或人工处理
-- **ChatGPT 解锁检测上游修复**：原脚本仓库已失效，改用持续维护的 `liandu2024/OpenAI-Checker` 固定版本 `v2.1.0` 脚本源，解锁检测继续可用
-- 公开文档站同步远端校验与安全恢复；README 双语、`release-notes.md` 1.73.0；语言包 3483 → 3486 键（+3）
+- **路径备份逐文件校验清单（manifest v2）**：`push-path` 在归档内附带 `manifest v2`，记录每个普通文件的 SHA-256/大小、符号链接目标与跳过统计；`verify` 与 `restore` 强制校验逐文件哈希与清单一致性，内容被篡改或清单不符时拒绝；旧归档（无 manifest）继续兼容并在结果中标记 `integrity_verified=false`
+- **恢复演练 `restore --dry-run`**：在 `--confirm` 下只做归档/清单校验、目标与父目录安全检查、磁盘/inode 余量检查并输出恢复统计，不创建目标、不写文件、不留暂存；文本与 `--json` 均明确 `dry_run=true`
+- **共享安全归档内核 `safe_archive.py`**：把成员类型/路径/链感知符号链接校验、资源上限、有界 gzip 读取、manifest 校验与安全解包集中到共享模块，cloud-backup 与系统备份（`archive.py`）、Compose 备份（`compose_backup.py`）共同复用，避免多套安全规则漂移
+- 文档/版本：README 双语、`docs/guide.html` 与 `release-notes.md` 1.74.0 同步；语言包 3486 键不变（更新 verify/restore 帮助）
 
 ---
 
@@ -261,6 +260,7 @@ fusionbox panels cloud-backup schedule install <remote:dir>  # 每日定时备�
 fusionbox panels cloud-backup push-path /etc/fusionbox r2:mybucket/fusionbox  # 任意文件/目录打包 tar.gz 上传
 fusionbox panels cloud-backup verify <REMOTE:FILE> [--sha256 <HEX>]  # 下载校验 SHA-256/tar.gz 完整性与成员安全
 fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm  # 安全恢复到新建或空目录（拒绝覆盖）
+fusionbox panels cloud-backup restore <REMOTE:FILE> /root/restore --confirm --dry-run  # 恢复演练：校验 manifest/目标/空间，不写入
 fusionbox network ddns run --json  # Cloudflare DDNS 更新（set/show/install/status/off）
 fusionbox network tunnel cloudflared install --token-stdin  # Cloudflare Tunnel 一键安装（systemd）
 fusionbox market managed outdated [--json]  # 检查受管应用目录更新

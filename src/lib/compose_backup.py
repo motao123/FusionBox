@@ -13,8 +13,10 @@ import sys
 import tarfile
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import remote_backup as rb
 from backup_jobs import atomic
+from safe_archive import member_kind, sanitize_member_name
 
 BASE = Path('/var/lib/fusionbox/compose-projects')
 OWNER = 'fusionbox-compose-v1'
@@ -271,9 +273,9 @@ def db_verify(source, record, services):
     with tarfile.open(source, 'r:gz') as archive:
         names = set()
         for member in archive.getmembers():
-            p = PurePosixPath(member.name)
-            if (str(p) != member.name or p.is_absolute() or '..' in p.parts or
-                    member.name in names or not member.isfile()):
+            kind = member_kind(member)
+            clean, problem = sanitize_member_name(member.name, kind)
+            if kind != 'file' or problem or clean != member.name or member.name in names:
                 raise ValueError('Unsafe database dump archive member')
             names.add(member.name)
         if 'manifest.json' not in names:
@@ -450,9 +452,9 @@ def verify(source, record, data, paths):
     with tarfile.open(source, 'r:gz') as archive:
         names = set()
         for member in archive.getmembers():
-            p = PurePosixPath(member.name)
-            if (str(p) != member.name or p.is_absolute() or '..' in p.parts or
-                    member.name in names or not (member.isfile() or member.isdir())):
+            kind = member_kind(member)
+            clean, problem = sanitize_member_name(member.name, kind)
+            if kind not in ('file', 'directory') or problem or clean != member.name or member.name in names:
                 raise ValueError('Unsafe archive member')
             names.add(member.name)
             if member.name not in ('compose.yaml', 'metadata.json', 'manifest.json'):
