@@ -1,19 +1,23 @@
 <div align="center">
 
+<img src="docs/generated/logo.svg" alt="FusionBox terminal icon" width="92">
+
 # FusionBox
 
 **一条命令，接管整台 Linux 服务器**
 
-9 大模块 · 75 款软件市场 · 受管应用生命周期 · 每一步都可回滚
+9 大模块 · 75 款软件市场 · 22 个受管应用 · 双语 3486 键 · 每一步都可回滚
 
-[![version](https://img.shields.io/badge/version-1.74.0-blue)](https://github.com/motao123/FusionBox/releases)
+[![version](https://img.shields.io/badge/version-1.75.0-blue)](https://github.com/motao123/FusionBox/releases)
 [![CI](https://github.com/motao123/FusionBox/actions/workflows/release.yml/badge.svg)](https://github.com/motao123/FusionBox/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/Linux-Debian%20%7C%20Ubuntu%20%7C%20CentOS%20%7C%20Alpine-orange)](#附录)
 [![GitHub 主包下载量](https://img.shields.io/endpoint?url=https%3A%2F%2Fmotao123.github.io%2FFusionBox%2Fgenerated%2Fgithub-downloads-shield.json)](https://github.com/motao123/FusionBox/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/motao123/FusionBox)](https://github.com/motao123/FusionBox/stargazers)
+[![Docs](https://img.shields.io/badge/docs-online-2ea44f)](https://motao123.github.io/FusionBox/guide.html)
+[![Discussions](https://img.shields.io/badge/discussions-open-1f883d)](https://github.com/motao123/FusionBox/discussions)
 
-[简体中文](README.md) | [English](README.en.md) | [在线文档](https://motao123.github.io/FusionBox/guide.html)
+[简体中文](README.md) | [English](README.en.md) | [在线文档](https://motao123.github.io/FusionBox/guide.html) | [路线图](ROADMAP.md) | [发布记录](https://github.com/motao123/FusionBox/releases) | [参与贡献](CONTRIBUTING.md)
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
@@ -27,63 +31,101 @@ bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/inst
 
 ## 目录
 
-| | |
+| 了解项目 | 使用与参考 |
 |---|---|
-| [为什么用它](#为什么用它) | [受管应用市场](#受管应用市场) |
-| [30 秒上手](#30-秒上手) | [真机验证](#真机验证) |
-| [能力地图](#能力地图) | [命令参考](#命令参考) |
-| [最近更新](#最近更新) | [诚实边界](#诚实边界) |
+| [FusionBox 是什么](#fusionbox-是什么) | [能力地图](#能力地图) |
+| [核心能力](#核心能力) | [受管应用市场](#受管应用市场) |
+| [演示](#演示) | [质量与验证](#质量与验证) |
+| [快速开始](#快速开始) | [最近更新](#最近更新) |
+| [参与贡献](#参与贡献) | [命令参考](#命令参考) |
+| [诚实边界](#诚实边界) | [附录](#附录) |
+| [鸣谢](#鸣谢) | [开源协议](#开源协议) |
 
 ---
 
-## 为什么用它
+## FusionBox 是什么
 
-一键脚本到处都是，FusionBox 的差别在于**它不假装自己什么都验证过了**：
+**FusionBox 是面向 Debian / Ubuntu / CentOS / RHEL / Fedora / Alpine 的 SSH 友好 Linux 服务器运维工具箱。** 它把系统管理、网络诊断、建站与证书、Docker 与受管应用、代理、WARP、工作区和集群收进一条命令与一套可回滚、可验证的操作模型。目标不是替代 Web 面板，而是成为「在 SSH 里把服务器管明白」的那张工作台。
+
+它适合希望用脚本和终端掌控服务器、又不愿牺牲安全边界的个人开发者、站长与运维团队。相比把命令粘来粘去，FusionBox 把高风险动作做成可演练、可回滚、可 JSON 机读的流程，并为每一步标明验证到了哪一层。
+
+**设计取舍：**
 
 - **每一步都可回滚。** 改配置先暂存、再备份、写后校验，失败自动回滚——不留下「改了一半」的机器。
-- **拼错命令不会把你关进菜单。** 未知子命令直接给出可执行的下一步并以退出码 2 结束；菜单只在交互终端里出现，脚本和 CI 里不会挂死。
-- **受管应用是数据驱动的，不是一堆散装 docker run。** 镜像 digest 固定、只发布到 localhost、内存/CPU/PID 限额、真实健康检查、磁盘预检；安装/更新/备份/卸载/重装全流程可测。
-- **只声明会被读取的配置。** `config.yaml` 里每个键都能对应到真实读取点，避免「改了开关却没生效」。
-- **验证结论分档记录。** 本地 mock / 隔离夹具 / 真机实测 / 未验证，四档分开标注，不做「应该能行」的承诺。
+- **拼错命令不会把你关进菜单。** 未知子命令给出可执行的下一步并以退出码 2 结束；交互菜单只在终端里出现，脚本和 CI 不会挂死。
+- **受管应用数据驱动。** 声明式目录加内置模板，镜像 digest 固定、只暴露 localhost、内存/CPU/PID 限额、真实健康检查、磁盘预检；安装、更新、备份、卸载、重装全生命周期可测。
+- **只声明会被读取的配置。** `config.yaml` 里每个键都对应真实读取点，避免「改了开关却没生效」。
+- **验证结论分档记录。** 本地 mock / 隔离夹具 / 真机实测 / 未验证四档分开标注，不做「应该能行」的承诺。
+
+| 更适合 | 不太适合 |
+|---|---|
+| 习惯 SSH 与命令行，希望服务器从初始化到长期运维都有章法的个人、站长和小团队 | 希望所有操作都在浏览器里点选完成、不接受命令行的用户 |
+| 需要可回滚更新、备份恢复、受控应用部署和可脚本化接入的 VPS / 独立服务器场景 | 需要多租户、计费、企业级 RBAC 的商业托管平台 |
+| 想把 JSON、Prometheus、MCP、Webhook 接进自动化流水线的运维工作流 | 依赖 Docker socket 管理面板、host 网络或 privileged 容器的应用 |
+
+> 更完整的取舍与当前未验证项见 [ROADMAP.md](ROADMAP.md) 与[诚实边界](#诚实边界)。
 
 ---
 
-## 30 秒上手
+## 核心能力
+
+- **备份与恢复闭环**：`push-path` 归档附带 manifest v2，记录逐文件 SHA-256 与元数据；`cloud-backup verify` 校验完整性与成员安全；`restore --dry-run` 先做恢复演练，再安全恢复到新目录；Compose 事务化恢复、数据库逻辑备份、系统备份和 Docker 自动更新失败回滚同样覆盖。
+- **受管应用生命周期**：`market managed install/status/update/backup/uninstall` 数据驱动，固定镜像 digest、仅 localhost 发布、资源限额、真实健康检查与磁盘预检；多容器应用支持依赖顺序、换镜像与回滚。
+- **自动化与通知**：Docker 镜像自动更新、定时健康巡检、证书/磁盘提醒、代理配额执行、云备份调度统一接入 Webhook / Telegram；`system tasks` 汇总定时任务状态与日志末尾，`system notify send` 可从脚本手动发送通知。
+- **网络、代理与建站**：Xray / v2ray / sing-box 多后端，VLESS / VMess / Trojan / Hysteria2 / TUIC / Shadowsocks；DDNS、Cloudflare Tunnel、测速与解锁检测；LNMP / LAMP、SSL 签发续期、反向代理、L4 转发与站点备份。
+- **SSH 友好、可脚本化**：帮助体系只读可查；未知命令返回稳定退出码 2；`--json` 覆盖主要命令；bash 补全实时读取模块；中英双语环境（3486 键对等）；Prometheus 指标、只读 MCP 与集群健康汇总。
+- **诚实验证与供应链**：同步 CI 静态门禁、真实服务器与真机验收、四档验证标注；发布附带 SHA-256 校验和与 CycloneDX SBOM，测试资产不随包发布。
+
+---
+
+## 演示
+
+以下为真实命令输出的结构示意，实际数值随机器而变。
+
+<p align="center"><img src="docs/generated/demo-cli.svg" alt="FusionBox CLI doctor, backup push, update-check and alerts" width="720"></p>
+<p align="center"><sub>doctor · cloud-backup push · docker update-check · system alerts</sub></p>
+
+<p align="center"><img src="docs/generated/demo-market.svg" alt="FusionBox managed applications and cloud backup demo" width="720"></p>
+<p align="center"><sub>managed app install/status · cloud-backup push-path · proxy subscription QR</sub></p>
+
+<p align="center"><img src="docs/generated/demo-backup.svg" alt="FusionBox manifest v2 verification and restore rehearsal demo" width="720"></p>
+<p align="center"><sub>manifest v2 逐文件校验 · verify · restore --dry-run 演练</sub></p>
+
+---
+
+## 快速开始
+
+**一键安装（推荐）**
 
 ```bash
-# 1. 安装（自动补齐缺失依赖；命令本身需要系统已带 curl 或 wget）
+# 安装最新版本（自动补齐缺失依赖；命令本身需要系统已带 curl 或 wget）
 bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh)
 
-# 1b. 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
-bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.74.0
+# 安装 / 回滚到指定版本（校验该 tag 的 SHA256SUMS；失败不会回退到其他版本）
+bash <(curl -fsSL https://raw.githubusercontent.com/motao123/FusionBox/main/install.sh) --version v1.75.0
 
-# 2. 进入主菜单，或直接调用模块命令（安装时会同时创建快捷命令 fb / FB）
-fusionbox
+# 常用入口（安装同时创建快捷命令 fb / FB）
+fusionbox                         # 进入交互主菜单
+fusionbox doctor                  # 只读环境自检（--json 机读）
+fusionbox update                  # 更新到最新 Release
+fusionbox uninstall               # 卸载 FusionBox 本体（不删除已安装服务）
 ```
 
-<details>
-<summary><strong>GitHub 访问受限时的备用安装（CNB 镜像，资产与 GitHub 逐字节一致）</strong></summary>
+> [!WARNING]
+> FusionBox 需要 root 权限并会修改系统服务、配置与容器。请先在可回滚环境或测试机评估，并阅读[诚实边界](#诚实边界)与 [SECURITY.md](SECURITY.md)；生产环境请先做好备份。
 
-```bash
-tag="$(curl -fsSI https://cnb.cool/code_free/FusionBox/-/releases/latest | sed -n 's#.*-/releases/tag/##p' | tr -d '\r')"
-curl -fsSL "https://cnb.cool/code_free/FusionBox/-/releases/download/$tag/FusionBox-$tag.tar.gz" -o /tmp/fb.tar.gz
-curl -fsSL "https://cnb.cool/code_free/FusionBox/-/releases/download/$tag/SHA256SUMS" -o /tmp/SHA256SUMS
-(cd /tmp && sha256sum -c SHA256SUMS) && tar xzf /tmp/fb.tar.gz -C /tmp && bash /tmp/FusionBox/install.sh
-```
+> [!NOTE]
+> `help` 与 `doctor` 等只读命令不要求 root，适合先探查环境。完整命令可按[命令参考](#命令参考)或[在线文档](https://motao123.github.io/FusionBox/guide.html)展开。
 
-安装器在 GitHub 不可达时也会**自动改走该镜像**（最新 tag 由 CNB 的 `-/releases/latest` 重定向发现，仍过 SHA256 校验）。
+| 项目 | 要求 |
+|---|---|
+| 支持系统 | Debian / Ubuntu / CentOS / RHEL / Fedora / Alpine |
+| CPU 架构 | amd64 / arm64 |
+| 运行权限 | root（只读帮助与自检非 root 可用） |
+| 基础依赖 | bash、curl 或 wget；其余依赖由安装器补齐 |
+| 可选组件 | Docker + Compose v2（受管应用、Compose 备份与迁移） |
 
-</details>
-
-<p align="center">
-  <img src="docs/generated/demo-cli.svg" alt="FusionBox CLI demo" width="720">
-</p>
-
-<p align="center">
-  <img src="docs/generated/demo-market.svg" alt="FusionBox managed apps and backup demo" width="720">
-</p>
-
-五条能立刻感受到差异的命令：
+装好后可以从这些入口开始：
 
 ```bash
 fusionbox system tools                # 系统工具箱（SSH/防火墙/磁盘/用户管理/加固向导）
@@ -93,7 +135,22 @@ fusionbox doctor                      # 环境自检（只读，--json 可机读
 fusionbox search ssh                  # 在 9 个模块帮助里按关键词搜索
 ```
 
-帮助体系是只读的，**非 root 也能查**；`fusionbox help system` 与 `fusionbox system help` 输出正文逐字相同：
+<details>
+<summary><strong>GitHub 访问受限时的备用安装（CNB 镜像，资产与 GitHub 逐字节一致）</strong></summary>
+
+安装器在 GitHub 不可达时会自动改走 CNB 镜像（最新 tag 由 CNB 的 `-/releases/latest` 重定向发现，仍过 SHA256 校验）。也可以手动下载：
+
+```bash
+tag="$(curl -fsSI https://cnb.cool/code_free/FusionBox/-/releases/latest | sed -n 's#.*-/releases/tag/##p' | tr -d '\r')"
+curl -fsSL "https://cnb.cool/code_free/FusionBox/-/releases/download/$tag/FusionBox-$tag.tar.gz" -o /tmp/fb.tar.gz
+curl -fsSL "https://cnb.cool/code_free/FusionBox/-/releases/download/$tag/SHA256SUMS" -o /tmp/SHA256SUMS
+(cd /tmp && sha256sum -c SHA256SUMS) && tar xzf /tmp/fb.tar.gz -C /tmp && bash /tmp/FusionBox/install.sh
+```
+
+</details>
+
+<details>
+<summary><strong>帮助、补全与多语言</strong></summary>
 
 ```bash
 fusionbox lang en                     # 切换界面语言（zh_CN / en / auto）
@@ -105,10 +162,11 @@ fusionbox panels docker help          # 子分发也能取帮助
 fusionbox completion bash             # 输出 bash 补全脚本
 ```
 
-补全脚本可用 `eval "$(fusionbox completion bash)"` 启用（候选子命令在补全时实时读取已安装的 `src/modules/*.sh`，新增子命令无需改补全表）。
+帮助体系只读，非 root 也能查；补全脚本可用 `eval "$(fusionbox completion bash)"` 启用（候选子命令在补全时实时读取已安装的 `src/modules/*.sh`，新增子命令无需改补全表）。
 
-> 末行「本机状态」是对宿主机器的实时只读探测（Docker 是否响应、装了哪些组件），探测上限 3 秒；
-> 同一台机器两次调用这一行可能合法地不同，帮助正文不会。
+> 模块帮助末行「本机状态」是对宿主机的实时只读探测（Docker 是否响应、装了哪些组件），探测上限 3 秒；同一台机器两次调用可能合法地不同，帮助正文不会。
+
+</details>
 
 ---
 
@@ -135,7 +193,7 @@ fusionbox completion bash             # 输出 bash 补全脚本
 | `system` | 系统信息、BBR（含 BBR2 / BBRplus / 魔改 / Lotserver / xanmod）、CPU 与磁盘基准、网络测速、实时监控、备份恢复、系统清理；工具箱含 SSH 密钥、防火墙（UFW/iptables/Fail2Ban）、cron、磁盘分区与挂载、29 城市时区一键切换 + IANA 自定义 + NTP、回收站、文件管理器、rsync 同步任务 |
 | `network` | IPv4/IPv6 与 ISP 信息、Netflix/YouTube/ChatGPT/TikTok/Disney+/Bilibili 解锁检测、上下行测速、多 DNS 解析对比、Traceroute、端口探测、网卡管理 |
 | `web` | LNMP / LAMP 一键安装、站点创建与 Nginx 虚拟主机、certbot 自动签发（支持本地 Pebble 与 LE staging 两条验证路线）、数据库与用户权限、17 种应用内置部署、反代与负载均衡、Stream L4 转发、站点克隆、站点数据备份、调优档位与 brotli |
-| `panels` | Docker 安装与完整管理（容器/镜像/Compose/网络/卷/清理/备份迁移/daemon.json）、容器端口封禁（DOCKER-USER）、宝塔 / 1Panel / X-UI、Aria2 / Rclone / FRP / 哪吒监控 |
+| `panels` | Docker 安装与完整管理（容器/镜像/Compose/网络/卷/清理/备份迁移/daemon.json）、容器端口封禁（DOCKER-USER）、宝塔 / 1Panel / X-UI、Aria2 / Rclone / FRP / 哪吒监控；rclone 云备份 `push-path` / `verify` / `restore`（manifest v2 逐文件校验、`--dry-run` 演练） |
 | `market` | 75 款软件、10 个分类；`managed` 子命令为数据驱动 Compose 生命周期（见下节） |
 | `warp` | WARP 安装卸载、Proxy 模式（不断 SSH）、IP 与解锁状态检测、出站配置示例 |
 | `workspace` | 编号工作区 w1–w10，tmux / screen 自动选择，支持命令注入 |
@@ -147,38 +205,57 @@ fusionbox completion bash             # 输出 bash 补全脚本
 
 ## 受管应用市场
 
-`fusionbox market managed` 是一套数据驱动的 Compose 生命周期：digest 固定镜像、localhost 发布、
-内存/CPU/PID 限额、真实健康检查、磁盘预检，安装 / 更新 / 备份 / 卸载 / 重装全流程**逐项真机验证**。
+`fusionbox market managed` 是一套数据驱动的 Compose 生命周期：digest 固定镜像、localhost 发布、内存/CPU/PID 限额、真实健康检查、磁盘预检，安装、更新、备份、卸载、重装全流程**逐项真机验证**。
 
-| 模板 | 分类 | localhost 端口 | 一句话 |
-|------|------|------|------|
-| nginx | Web 服务 | 8080 | 静态站点（只读内容卷，支持域名映射） |
-| ntfy | 通知服务 | 8081 | 本机通知（SQLite 缓存，无认证） |
-| uptime-kuma | 监控面板 | 8082 | 拨测 / 状态页 |
-| ddns-go | DDNS | 8083 | 动态域名解析 |
-| new-api | AI 网关 | 8084 | LLM API 网关与计费（首启无认证，先设管理员） |
-| lobe-chat | AI 对话 | 8085 | 聚合 ChatGPT / Claude / Gemini / Ollama |
-| open-webui | AI 对话 | 8086 | Ollama / OpenAI 自托管前端 |
-| n8n | 自动化 | 8087 | 工作流自动化 |
-| openlist | 网盘 / WebDAV | 8088 | 多存储文件列表（Alist 分支） |
-| navidrome | 音乐流媒体 | 8089 | data + music 双卷（music 只读） |
-| umami | 网站分析 | 8090 | 应用 + PostgreSQL 双服务（db 健康后才启动；支持复用数据重装、按服务换镜像） |
-| rocketchat | 团队协作 | 8091 | 应用 + MongoDB 双服务（依赖顺序启动；首访网页向导创建管理员；单机 Mongo 模式） |
+当前目录共 **22 个条目**：10 个内置模板 + 12 个声明式条目（含声明式示例 ntfy-v1 与不可安装的安全夹具 docker-admin-example）。模板、镜像 digest、端口与健康检查以 `fusionbox market managed catalog --json` 的实际输出为准；声明式条目的来源与权限边界由目录 JSON 显式声明，不靠隐藏约定。
 
-> 模板清单以 `fusionbox market managed catalog` 实际输出为准。
+| 模板 | 来源 | localhost 端口 | 一句话 |
+|---|---|---|---|
+| nginx | 内置 | 8080 | 静态站点（只读内容卷，支持域名映射） |
+| ntfy | 内置 | 8081 | 本机通知（24h SQLite 缓存，无认证、无附件） |
+| uptime-kuma | 内置 | 8082 | 拨测 / 状态页 |
+| ddns-go | 内置 | 8083 | 动态域名解析 Web UI |
+| new-api | 内置 | 8084 | LLM API 网关与计费（首启无认证，先设管理员） |
+| lobe-chat | 内置 | 8085 | 聚合 ChatGPT / Claude / Gemini / Ollama |
+| open-webui | 内置 | 8086 | Ollama / OpenAI 自托管对话前端 |
+| n8n | 内置 | 8087 | 工作流自动化（SQLite 具名卷） |
+| openlist | 内置 | 8088 | 多存储文件列表 / WebDAV（Alist 分支） |
+| navidrome | 内置 | 8089 | 音乐流媒体（data + music 双卷，music 只读） |
+| vocechat | 声明式 | 3009 | 自托管团队即时通讯 |
+| umami | 声明式 | 8090 | 隐私友好的网站分析（PostgreSQL；首次默认 admin / umami，生产前改密码与 APP_SECRET） |
+| rocketchat | 声明式 | 8091 | 开源团队聊天与协作（MongoDB；首访网页向导创建管理员；单机 Mongo 模式） |
+| docker-admin-example | 声明式（不可安装） | 8092（夹具） | 安全夹具：显式 Docker socket 高权限分类示例，不可安装 |
+| ntfy-v1 | 声明式（示例） | 8095 | 声明式目录示例：固定摘要的本地 ntfy 通知服务 |
+| litellm | 声明式 | 8097 | 100+ LLM API 模型网关（+PostgreSQL；密钥安装时生成并写入 0600 文件） |
+| twofauth | 声明式 | 8098 | 自托管 2FA（TOTP / HOTP / Steam Guard；Laravel + SQLite） |
+| nexterm | 声明式 | 8099 | 自托管 SSH / VNC / RDP / SFTP 远程管理台（不挂 Docker socket） |
+| vaultwarden | 声明式 | 8100 | Bitwarden 兼容的开源密码管理器（首个账号注册后关闭注册；ADMIN_TOKEN 可选） |
+| memos | 声明式 | 8101 | 自托管轻量笔记 / 微博（Go + SQLite，默认 private，首位用户为管理员） |
+| actual-budget | 声明式 | 8102 | 本地优先的记账 / 家庭预算（1001:1001，cap_drop ALL） |
+| changedetection | 声明式 | 8103 | 网页变更监控（默认 HTTP 抓取；Playwright 抓取可选） |
+
+> 上表是人工维护的目录快照；新增、撤销或换镜像后，请以 `fusionbox market managed catalog --json` 与受管应用帮助为准。标注「不可安装」的夹具只用于验证高权限分类与拒绝路径。
 
 ---
 
-## 真机验证
+## 质量与验证
 
-在一台**全新安装的 Ubuntu 22.04**（Docker CE 29.8.1 + Compose v5.5.1，无任何历史环境）上从零跑通（下为 v1.43.10 基线）：
+> 当前代码与 v1.74.0 功能相同；本节数据来自 v1.74.0 最终提交的本地/服务器回归，以及 1.75.0 文档改版的静态门禁。历史真机验收基线单独标注，不冒充当前结论。
 
-| 层 | 项目 | 结果 |
-|---|---|---|
-| 静态门禁 | `bash tests/run_checks.sh` | **203 / 203**（root 与非 root 双跑都过；仅 Linux 全绿） |
-| 完整套件 | `bash tests/comprehensive_test.sh` | bash **229** 项 + Python **764** 项（34 模块），零失败 |
-| 真实自装 | 官方 `install.sh` | Release 资产下载 + SHA256 校验 → 安装 → `fusionbox help` / 模块帮助 / 非 root 拒绝 / 未知子命令退出码 2 全部符合预期 |
-| 真机验收 | `tests/acceptance/` 9 个脚本 | **9 / 9 通过**（见下表） |
+| 验证层 | 当前结论 |
+|---|---|
+| 快速回归 | `bash tests/run_checks.sh`：**257 / 257**（Linux 静态门禁） |
+| 完整回归 | `bash tests/comprehensive_test.sh`：**bash 3 项 + Python 57 模块，RC=0** |
+| 备份恢复专项 | manifest **31 / 31**、restore **144 / 144**、hardening **9 / 9**、paths **17 / 17**、cloud-backup **48 / 48** |
+| 真实环境 | Debian 13 验证服务器：部署 v1.74.0 + 真实 rclone v1.76.1 端到端 **59 / 59**；v1.73 POSIX 安全探针 **27 / 27**；`doctor` OK 10 / WARN 0 / FAIL 0 |
+| 真机验收脚本 | 历史基线 v1.43.10（Ubuntu 22.04 全新环境）**9 / 9**；`two_host.sh` 于 2026-12-19 在 Debian 13 复跑 **36 / 36** |
+
+> `tests/` 测试资产不入库：只存本地与验证服务器（`.gitignore` 标记 + `.gitattributes` 的 `export-ignore` 双保险），发布包不含测试；完整回归在本地与验证服务器执行。
+
+CI 只做静态检查（GitHub / CNB 同一口径）：脚本语法、Python 字节码、i18n 双语契约、README 双语闸门、版本一致性、上游 URL 存活巡检等；tag 触发 Release 构建、SBOM 与 SHA256SUMS。
+
+<details>
+<summary><strong>历史真机验收基线（v1.43.10，Ubuntu 22.04 全新环境，Docker CE 29.8.1 + Compose v5.5.1）</strong></summary>
 
 | 真机验收脚本 | 覆盖 | 计数 |
 |---|---|---|
@@ -192,25 +269,19 @@ fusionbox completion bash             # 输出 bash 补全脚本
 | `netopt_sysctl.sh` | 内核网络参数真实改值 + 快照恢复零漂移 | 11 / 11 |
 | `cloudflare_guard.sh` | CF 负载自适应开盾 + API 封 IP（最小权限 Token） | 21 / 21 |
 
-> 上表为本地测试资产的验证结论；`tests/` 不入库，完整回归在本地与验证服务器执行。
-
-其中 `two_host.sh` 的 36 / 36 为 2026-12-19 在 Debian 13 上复跑的结果（新增覆盖 G15 `cluster sshout connect` 与 G16 `system rsync` 远端执行）；其余计数沿用 v1.43.10 基线。
-
-CI 只做静态检查（见下），两个仓库（GitHub / CNB）同一口径：`syntax`（脚本语法 + Python 产物 + i18n 双语契约审计 + 六处版本一致性，含面向使用者的 `docs/release-notes.md`）→ `release`（仅 tag 触发，产出校验过的发布包）。**测试资产不入库**：`tests/` 只存本地与验证服务器（`.gitignore` 屏蔽 + `.gitattributes` 的 `export-ignore` 双保险，发布包本就不含测试），完整回归在本地与真机执行。
+</details>
 
 ---
 
 ## 最近更新
 
-> 当前版本 **v1.74.0**
-
+> 当前版本 **v1.75.0**
 
 <!-- 发布槽位：下一版本发布时，将本节替换为新版本 3-5 行摘要；被替换的完整版本段落原文写入 docs/CHANGELOG.md 顶部（保持时间倒序）。 -->
 
-- **路径备份逐文件校验清单（manifest v2）**：`push-path` 在归档内附带 `manifest v2`，记录每个普通文件的 SHA-256/大小及条目 mode/uid/gid/mtime、符号链接目标与跳过统计；`verify` 与 `restore` 强制校验逐文件哈希、元数据与清单一致性，内容被篡改或清单不符时拒绝；旧归档（无 manifest）继续兼容并在结果中标记 `integrity_verified=false`
-- **恢复演练 `restore --dry-run`**：在 `--confirm` 下只做归档/清单校验、目标与父目录安全检查、磁盘/inode 余量检查并输出恢复统计，不创建目标、不写文件、不留暂存；文本与 `--json` 均明确 `dry_run=true`（演练为预检，不验证目标实际可写或 rename 等运行期条件）
-- **共享安全归档内核 `safe_archive.py`**：把成员类型/路径/链感知符号链接校验、资源上限、有界 gzip 读取、manifest 校验与安全解包集中到共享模块，cloud-backup 与系统备份（`archive.py`）、Compose 备份（`compose_backup.py`）共同复用，避免多套安全规则漂移
-- 文档/版本：README 双语、`docs/guide.html` 与 `release-notes.md` 1.74.0 同步；语言包 3486 键不变（更新 verify/restore 帮助）
+- **README 全面改版**：参考 Coolify、Nezha Monitoring、Komari、1Panel、Uptime Kuma 等开源项目的信息架构，新增「FusionBox 是什么」「核心能力」「演示」「质量与验证」「参与贡献」等分区，重排徽章、目录、快速开始、升级与卸载入口，让新读者在第一屏看懂定位、适用人群和下一步
+- **事实与口径校正**：受管应用清单补全为 22 个条目（10 个内置 + 12 个声明式，含声明式示例与不可安装安全夹具）；质量数据更新为 `run_checks` 257/257、comprehensive bash 3 + Python 57、manifest/restore 等专项与真实 rclone 端到端 59/59；i18n 3486 键；历史 v1.43.10 数据单独标注为历史基线
+- **品牌视觉与文档入口**：新增终端图标 `docs/generated/logo.svg` 与备份校验/恢复演练演示图 `docs/generated/demo-backup.svg`；统一文档、路线图、发布记录、Discussions、Issues、贡献指南与安全策略入口；功能与 v1.74.0 相同，无破坏性变更
 
 ---
 
@@ -549,17 +620,29 @@ fusionbox cluster kcmd           # 配置 k 命令快捷方式
 
 ## 诚实边界
 
-- 测试结论严格区分四档：**本地 mock / 隔离夹具 / 真机实测 / 未验证**，发布说明随版本附带精确范围
-- 历史基线（v1.43.0，Ubuntu 22.04 全新环境）：快速闸门 **193/193**（root 与非 root 双跑）、完整套件 bash **229** 项 + Python **764** 项（34 模块）零失败、9 个真机验收脚本全部通过
+- **验证结论严格区分四档**：本地 mock / 隔离夹具 / 真机实测 / 未验证；当前数据与历史基线见[质量与验证](#质量与验证)，不把历史结果冒充当前结论
 - **已收口的凭据依赖项**：Cloudflare 联动（v1.41.0，最小权限 Token 真机验证）、ACME 签发两条路线（v1.39.0，本地 Pebble + Let's Encrypt staging 真实 HTTP-01）
-- **仍需真实条件才能验证**：Telegram 送达（需要 bot token）、真实 OCI 实例（Oracle 三件套）、真机关机分支；OCI G32 仅完成只读识别，lookbusy 负载、oci-helper（G33）与 root/IPv6（G34）尚未实现
-- 受管应用逐项验证范围以各模板说明为准；缺口与待办逐项对账见实施跟踪文档
-- 匿名使用统计**默认关闭**，首次交互安装可明确选择；只发送随机安装标识、版本、粗粒度系统/架构和固定事件
+- **仍需真实条件才能验证**：Telegram 送达（需要 bot token）、真实 OCI 实例（Oracle 三件套）、真机关机分支、真实模型 API 对话；OCI G32 仅完成只读识别，lookbusy 负载、oci-helper（G33）与 root/IPv6（G34）尚未实现
+- **备份边界**：manifest v2 校验内容哈希与元数据一致性；如需防止远端归档被整体替换，请使用 `--sha256` 固定归档摘要；`restore --dry-run` 是预检，不验证目标实际可写、staging 创建或 rename/chown 等运行期条件
+- **受管应用逐项验证范围**以各模板说明为准；缺口与待办逐项对账见实施跟踪文档
+- **匿名使用统计默认关闭**，首次交互安装可明确选择；只发送随机安装标识、版本、粗粒度系统/架构和固定事件
 - 统计 Worker 已部署并使用 Cloudflare D1 聚合；Pages 显示的是去重后的累计匿名装机数
-- **双语口径**：核心层与 9 个模块层均已走语言包（zh_CN / en 各 3295 键，逐键对等），英文模式零中文；
-  全仓未抽取文案 0 条（由 scripts/i18n_audit.py 逐键强制）
+- **双语口径**：核心层与 9 个模块层均已走语言包（zh_CN / en 各 3486 键，逐键对等），英文模式零中文；全仓未抽取文案 0 条（由 `scripts/i18n_audit.py` 逐键强制）
 - 第三方工具（docker/certbot/apt）的原始输出与品牌专有名词不做翻译
 - 商业广告系统、联盟推广及私有 KPanel/.kpb 协议不纳入能力范围
+
+---
+
+## 参与贡献
+
+欢迎通过以下方式参与，具体流程见 [CONTRIBUTING.md](CONTRIBUTING.md)：
+
+- **问答 / 想法 / 经验分享**：到 [GitHub Discussions](https://github.com/motao123/FusionBox/discussions) 发起讨论
+- **可复现 Bug / 功能请求**：到 [GitHub Issues](https://github.com/motao123/FusionBox/issues) 按模板提交；敏感信息请先脱敏
+- **代码与文档贡献**：先搜索已有 Issue 与 Discussion，按 [CONTRIBUTING.md](CONTRIBUTING.md) 提交，确保 CI 静态门禁通过；完整测试由维护者在本地与验证环境运行
+- **安全漏洞**：不要公开披露，按 [SECURITY.md](SECURITY.md) 私密报告
+- **路线图反馈**：到 [ROADMAP.md](ROADMAP.md) 对应讨论或 Issue 补充使用场景
+- 如果 FusionBox 对你有帮助，欢迎点一个 Star，或把它分享给需要的朋友。
 
 ---
 
@@ -571,7 +654,7 @@ fusionbox cluster kcmd           # 配置 k 命令快捷方式
 - **操作系统**：Debian / Ubuntu / CentOS / RHEL / Fedora / Alpine
 - **架构**：amd64 (x86_64) / arm64 (aarch64)
 - **权限**：需要 root 权限运行
-- **依赖**：bash、curl（安装脚本会自动补齐缺失依赖；受管应用市场与 Compose 备份/迁移需要 Docker + `docker compose` v2）
+- **依赖**：bash、curl 或 wget（安装脚本会自动补齐缺失依赖；受管应用市场与 Compose 备份/迁移需要 Docker + `docker compose` v2）
 
 </details>
 
@@ -641,38 +724,21 @@ fusionbox network bogus
 
 ```
 FusionBox/
-├── fusion.sh                  # 主入口脚本
-├── install.sh                 # 一键安装脚本
-├── version.txt                # 版本号
-├── README.md                  # 项目文档
-├── configs/
-│   └── config.yaml            # 默认配置文件
+├── fusion.sh / install.sh / version.txt   # 入口、安装器与版本锚点
+├── configs/config.yaml                    # 只声明会被读取的配置
 ├── src/
-│   ├── init.sh                # 初始化脚本
-│   ├── lib/
-│   │   └── common.sh          # 公共函数库
-│   ├── i18n/
-│   │   ├── en.sh              # 英文语言包
-│   │   └── zh_CN.sh           # 中文语言包
-│   └── modules/
-│       ├── proxy.sh           # 代理管理模块
-│       ├── system.sh          # 系统管理模块
-│       ├── network.sh         # 网络工具模块
-│       ├── web.sh             # 网站部署模块
-│       ├── panels.sh          # 面板与工具模块
-│       ├── market.sh          # 应用市场模块
-│       ├── warp.sh            # WARP 管理模块
-│       ├── workspace.sh       # 后台工作区模块
-│       └── cluster.sh         # 集群控制模块
-├── templates/
-│   ├── nginx/
-│   └── docker/
-├── .cnb.yml                   # CNB 流水线：语法/静态检查 + Tag 发布打包
-└── .github/workflows/         # GitHub Actions：发布与统计（install.sh 默认安装源）
-
-> 回归检查与行为测试（`tests/`，含 9 个真机验收脚本）**不随仓库发布**：只存本地与验证服务器，
-> 完整回归在本地与真机执行；发布包口径不变（`export-ignore` 不进 tar.gz）。
+│   ├── init.sh                            # 初始化脚本
+│   ├── modules/                           # 9 个模块：proxy/system/network/web/panels/market/warp/workspace/cluster
+│   ├── lib/                               # 共享库：safe_archive、remote_backup、archive、compose_backup、market_apps、tasks 等
+│   └── i18n/                              # zh_CN.sh / en.sh 双语语言包
+├── templates/                             # Nginx / Docker 模板
+├── docs/                                  # Pages 源（index.html / guide.html / generated/*）与 release-notes.md
+├── scripts/                               # CI 静态门禁、文档事实校验、i18n 审计与 SBOM 辅助
+├── .github/workflows/                     # GitHub Actions；.cnb.yml 为 CNB 流水线
+└── tests/                                 # 本地与验证服务器测试资产（不入库、不进发布包）
 ```
+
+> 回归检查与行为测试（tests，含 9 个真机验收脚本）**不随仓库发布**：只存本地与验证服务器，完整回归在本地与真机执行；发布包通过 export-ignore 排除 tests。
 
 </details>
 
@@ -680,9 +746,15 @@ FusionBox/
 <summary><strong>文档索引</strong></summary>
 
 - [项目主页（Pages）](https://motao123.github.io/FusionBox/)
+- [用户指南（Pages）](https://motao123.github.io/FusionBox/guide.html)
+- [发布说明（Release Notes）](docs/release-notes.md)
 - [公开路线图（ROADMAP.md）](ROADMAP.md)
+- [贡献指南（CONTRIBUTING.md）](CONTRIBUTING.md)
+- [安全策略（SECURITY.md）](SECURITY.md)
+- [行为准则（CODE_OF_CONDUCT.md）](CODE_OF_CONDUCT.md)
 - [GitHub Discussions（问答 / 想法 / 经验分享）](https://github.com/motao123/FusionBox/discussions)
 - [GitHub Issues（Bug / 功能请求）](https://github.com/motao123/FusionBox/issues)
+- [GitHub Releases（历史版本、校验和与 SBOM）](https://github.com/motao123/FusionBox/releases)
 
 </details>
 
@@ -691,6 +763,8 @@ FusionBox/
 ## 鸣谢
 
 感谢 **棉花云** 为项目提供支持：优质网络提供商，[www.88sup.com](https://www.88sup.com)。
+
+README 的信息架构参考了 [Coolify](https://github.com/coollabsio/coolify)、[Nezha Monitoring](https://github.com/nezhahq/nezha)、[Komari](https://github.com/komari-monitor/komari)、[1Panel](https://github.com/1Panel-dev/1Panel)、[Uptime Kuma](https://github.com/louislam/uptime-kuma) 等优秀开源项目的展示方式，在此致谢。
 
 ## 开源协议
 
